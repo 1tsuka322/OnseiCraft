@@ -13,6 +13,7 @@ r"""
 import os
 
 import knobs
+from translation_guard import TERM_MAP
 import sys
 sys.stdout.reconfigure(encoding="utf-8")
 import json
@@ -74,8 +75,8 @@ SAKURA_SYSTEM = (
     "7. 译文讲不通时回头怀疑 ASR 听错了近音词（「男子近世」实为「男子禁制」；"
     "房间对话里的「大象」多半是「そう」），按正确词意译，别照着错字硬翻。"
 )
-SAKURA_TEMP = float(os.environ.get("KIKOERU_SAKURA_TEMP", "0.1"))
-SAKURA_TOP_P = 0.3
+SAKURA_TEMP = 0.15
+SAKURA_TOP_P = 0.9
 
 # ---------- 人称硬约束（可选，KIKOERU_PERSON_LOCK=1 开启）----------
 # 为什么需要：SAKURA_SYSTEM 第 1 条已经写了「两人对话默认：说话人＝我，听话人＝你」，
@@ -291,7 +292,7 @@ def _hymt_hint(text):
 # CHUNK=3 变成「我要用湿答答的手掌」/「摩擦到盐巴积到喷出来为止」，各归各位。
 # 所以默认改成 3。代价：调用次数变多（RJ80000015 6 轨 2 分 25 秒，可接受）。
 CHUNK = knobs.CHUNK                       # 单一真相在 knobs.py（默认 3）
-WORKERS = 3
+WORKERS = 1
 CTX_KEEP = 3
 
 SYSTEM = """你是资深日语字幕翻译，专精日本音声作品/广播剧对白的汉化。
@@ -454,6 +455,10 @@ def call_llm(messages, temperature=0.3, max_tokens=1400, top_p=0.9, top_k=None):
     _cache = os.environ.get("KIKOERU_LLM_CACHE", "")
     if _cache.strip():
         payload["cache_prompt"] = _cache in ("1", "true", "True")
+    if ENGINE == "sakura":
+        payload.update(temperature=0.15, top_p=0.9, repeat_penalty=1.08,
+                       repetition_penalty=1.08, frequency_penalty=0.05,
+                       seed=42, cache_prompt=True)
     req = urllib.request.Request(API, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                                  headers={"Content-Type": "application/json"})
     for k in range(3):
@@ -855,7 +860,7 @@ def _sakura_retry_one(ja):
     try:
         reply = call_llm([{"role": "system", "content": SAKURA_SYSTEM},
                           {"role": "user", "content": "将下面的日文文本翻译成中文：\n" + ja}],
-                         temperature=0.0, top_p=SAKURA_TOP_P, max_tokens=200)
+                         temperature=SAKURA_TEMP, top_p=SAKURA_TOP_P, max_tokens=200)
     except Exception:
         return "", False
     rows = [x.strip() for x in strip_think(reply).splitlines() if x.strip()]
@@ -896,7 +901,7 @@ def _sakura_retry_one_ctx(ja, prev_ja, prev_zh):
     try:
         reply = call_llm([{"role": "system", "content": SYSTEM},
                           {"role": "user", "content": user}],
-                         temperature=0.0, top_p=SAKURA_TOP_P, max_tokens=200)
+                         temperature=SAKURA_TEMP, top_p=SAKURA_TOP_P, max_tokens=200)
     except Exception:
         return "", False
     res = parse_reply(reply, 1)
@@ -1052,6 +1057,18 @@ def translate_block(block, prev_ctx, prev_raw=None):
                             + "\n".join(_hl) + "\n\n" + body)
             except Exception:
                 pass
+        history = "\n".join(prev_ctx or [])
+        glossary = []
+        for source, translated in V3_GLOSSARY.items():
+            if source in body:
+                if isinstance(translated, dict): translated = translated.get("zh", "")
+                if isinstance(translated, list):
+                    translated = translated[0] if translated else ""
+                if isinstance(translated, str) and translated:
+                    glossary.append(source + "->" + translated)
+        user = ("历史翻译（仅作参考，不要翻译或输出）：\n" + history
+                + "\n参考以下术语表（格式为日文->中文）：\n" + "\n".join(glossary)
+                + "\n根据以上术语表并结合上下文，将下面的文本翻译成简体中文，保持物理行数与顺序：\n" + body)
         reply = ""
         for _ in range(3):
             reply = call_llm([{"role": "system", "content": SAKURA_SYSTEM},
@@ -1274,6 +1291,18 @@ def main():
 
     print("\n全部完成 ->", a.out_dir)
 
+
+import styleloc as _v3_style
+with open(_v3_style.table("glossary.json"), encoding="utf-8") as _v3_file:
+    V3_GLOSSARY = json.load(_v3_file)
+V3_GLOSSARY.update(TERM_MAP)
+SAKURA_SYSTEM = (
+    "你是一个视觉小说翻译模型，使用给定的术语表将日文翻译成简体中文，联系上下文正确使用人称代词，"
+    "注意使役态和被动态的主语和宾语，不擅自增加或减少换行，不改变原文顺序。"
+    "默认是说话人我与听话人你的二人对话；原文无明确第三方名词时严禁添加他、她、他们或她们。"
+    "短句和纯气声不得扩写或脑补剧情，直白准确还原亲密词汇与黑话，不委婉降级。"
+    "前文仅供参考，不翻译不输出。句末严禁添加句号。"
+)
 
 if __name__ == "__main__":
     main()

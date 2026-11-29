@@ -13,6 +13,7 @@ r"""
   parallel.json / style_guide.txt / hard_rules.txt / stats.json
 """
 import os
+from translation_guard import guard_translation
 
 import knobs
 import sys
@@ -2393,6 +2394,7 @@ def main():
     for jf in files:
         d = json.load(open(jf, encoding="utf-8"))
         src = d["source"]
+        _guard_context = "\n".join(seg.get("text", "") for seg in d["segments"])
         _m = load_mem(a.asr_dir, src)
         _MEM_TXT[0] = _m["sig"]
         _MEM_GLOBAL[0] = _m["global_txt"]
@@ -2772,6 +2774,7 @@ def main():
                         unver.append((idx, zh))
                     elif zh:
                         unver.append((idx, zh))
+                zh = guard_translation(ln["text"], zh, _guard_context)
                 if not zh:
                     # 只有「润色和初译都为空」才真的没有内容可写
                     jp_drop.append((fmt_lrc(ln["start"]), "（润色与初译皆空）"))
@@ -2809,7 +2812,7 @@ def main():
                             _tx = apply_lock(src, fmt_lrc(_t), _tx, ln.get("text", ""),
                                              cue_idx=idx, row_times=_row_ts)
                             # ⚠️ 锁/切分都会绕过 cue 级 cleanup → 这里补最后一道
-                            _tx = finalize_line(_tx)
+                            _tx = guard_translation(ln["text"], finalize_line(_tx), _guard_context)
                         if _tx and _tx == _prev_tx:
                             continue
                         _prev_tx = _tx
@@ -2822,7 +2825,7 @@ def main():
                     # E1：句级锁定（人工修正逐字保留，不因重跑丢失）
                     txt = apply_lock(src, fmt_lrc(ln["start"]), zh, ln.get("text", ""),
                                      cue_idx=idx)
-                    txt = finalize_line(txt)
+                    txt = guard_translation(ln["text"], finalize_line(txt), _guard_context)
                     f.write("%s%s\n" % (fmt_lrc(ln["start"]), txt))
                     keep += 1
         if unver:

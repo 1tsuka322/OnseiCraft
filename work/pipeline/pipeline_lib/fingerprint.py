@@ -28,7 +28,7 @@ CONFIG_KEYS = ("engine", "cue_pipeline", "slots", "system_mode", "allow_loss",
 # 模型默认目录与启动本地模型服务时的预设一致。
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GGUF = {
-    "gguf_sakura": ("sakura", "sakura-7b", "sakura-7b-v1.0-iq4xs.gguf"),
+    "gguf_sakura": ("sakura", "galtransl-v3.7", "Sakura-Galtransl-7B-v3.7-IQ4_XS.gguf"),
     "gguf_hymt": ("hymt", "hy-mt1.5-7b", "HY-MT1.5-7B-Q4_K_M.gguf"),
     "gguf_qwen_q5": ("q5", "qwen2.5-7b-instruct-gguf", "qwen2.5-7b-instruct-q5_k_m-00001-of-00002.gguf"),
     "gguf_qwen_q4": ("q4", "qwen2.5-7b-instruct-gguf", "qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf"),

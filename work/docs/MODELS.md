@@ -13,7 +13,7 @@
 | 用途       | 模型                          | 大小              | 显存      | 必需     |
 | -------- | --------------------------- | --------------- | ------- | ------ |
 | 语音识别（01） |  `faster-whisper-large-v3`   | ~3GB            | 3~4.5GB | ✅      |
-| 初译（03）   | **Sakura-7B**（默认）           | ~4.3GB (IQ4_XS) | ~4.3GB  | ✅      |
+| 初译（03）   | **Sakura-GalTransl-7B-v3.7**（默认）           | ~4.3GB (IQ4_XS) | ~4.3GB  | ✅      |
 | 初译备选（03） | `HY-MT1.5-7B`（翻译专用）         | ~4.3GB (Q4_K_M) | ~4.4GB  | 可选     |
 | 润色（04）   | `Qwen2.5-7B-Instruct`       | ~5.4GB (Q5_K_M) | ~5.6GB  | 仅旧路线需要 |
 | 推理引擎     | `llama.cpp`（`llama-server`） | —               | —       | ✅      |
@@ -35,7 +35,7 @@
 | --- | --- |
 | llama.cpp | 解压后含 `llama-server.exe`，按设备选择 CPU 或 CUDA 版本 |
 | faster-whisper large-v3 | 含 `model.bin` 和 `config.json` 的目录 |
-| Sakura-7B GGUF | `sakura-7b-qwen2.5-v1.0-iq4xs.gguf` |
+| Sakura-7B GGUF | `Sakura-Galtransl-7B-v3.7-IQ4_XS.gguf` |
 | HY-MT1.5-7B 和 Qwen2.5-7B | 旧路线所需的 GGUF 文件 |
 
 在设置中可选填模型下载地址与推理引擎发布接口。语音识别使用已放置或已缓存的模型文件。
@@ -53,7 +53,7 @@
   "llama_dir":  "D:/llama.cpp",
   "models_dir": "D:/models",
 
-  "model_sakura": "D:/models/sakura-7b/sakura-7b-qwen2.5-v1.0-iq4xs.gguf",
+  "model_sakura": "D:/models/galtransl-v3.7/Sakura-Galtransl-7B-v3.7-IQ4_XS.gguf",
   "model_hymt":   "D:/models/hy-mt1.5-7b/HY-MT1.5-7B-Q4_K_M.gguf",
   "model_q5":     "D:/models/qwen2.5-7b-instruct-gguf/qwen2.5-7b-instruct-q5_k_m-00001-of-00002.gguf",
   "model_q4":     "D:/models/qwen2.5-7b-instruct-gguf/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf"
@@ -140,3 +140,9 @@ python work/scripts/semantic_coverage.py --selftest  # 9 项
 
 各模型许可证不同（Sakura 系列、Qwen 系列、HY-MT 各有条款），**商用前请自行确认**。  
 本项目只调用它们，不分发权重。
+
+## 生产翻译配置
+
+v3.7 使用 IQ4_XS，单槽、16K 上下文、全层 GPU、Q8 KV Cache 与 ChatML。采样参数为 temperature 0.15、top_p 0.9、repeat_penalty 1.08、frequency_penalty 0.05、seed 42，并启用 Prompt 缓存。前文保留三句，术语按当前输入注入。
+
+确定性清洗由 translation_guard.py 与 context_terms.json 维护。省略号源句和对错符号泄漏会归一成“……”，格式门禁会阻断残留的对错符号。

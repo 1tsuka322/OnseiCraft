@@ -8,6 +8,7 @@
 输出 0 = 全部通过；1 = 存在问题。
 """
 import os
+from translation_guard import COMPARISON_MARKS
 import re
 import sys
 sys.stdout.reconfigure(encoding="utf-8")
@@ -77,6 +78,7 @@ def main():
         sp = {i for i, (_, t) in enumerate(rs) if not t
               and 0 < i < len(rs) - 1 and rs[i - 1][1] and rs[i + 1][1]}
         ts, n, jp, num, emp, trad, half, lat = [], 0, 0, 0, 0, 0, 0, 0
+        leak = 0
         for i, (t0, t) in enumerate(rs):
             ts.append(t0)
             if i in sp:
@@ -84,6 +86,8 @@ def main():
             n += 1
             if not t:
                 emp += 1
+            if COMPARISON_MARKS.search(t):
+                leak += 1
             if JPN.search(t):
                 jp += 1
             if NUM.match(t):
@@ -119,7 +123,9 @@ def main():
             tot["len"] += len(t)
         ok = all(ts[i] <= ts[i + 1] for i in range(len(ts) - 1))
         flag = "" if (ok and jp == 0 and num == 0 and emp == 0 and trad == 0
-                      and half == 0) else "  <-- 需检查"
+                      and half == 0 and leak == 0) else "  <-- 需检查"
+        if leak:
+            print("格式泄漏符号 %d 行：必须清除后才可交付" % leak)
         if flag:
             bad_files.append(os.path.basename(p))
         print("%-46s %4d 行  时间轴%s  日文%d  编号%d  空行%d 繁体%d  半角%d  拉丁%d  清屏%d%s"

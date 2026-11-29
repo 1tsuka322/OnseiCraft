@@ -89,10 +89,36 @@ def run_probe(pr, all_rjs, cache):
     """返回 (得分 0-100, 明细)。"""
     scope = pr.get("scope") or all_rjs
     targets = [rj for rj in scope if rj in all_rjs]
-    if not targets:
+    if not targets and not pr.get("guard_cases"):
         return None, {"skip": "scope 里的 RJ 不在样品集"}
 
     viol = []
+    if pr.get("guard_cases"):
+        from translation_guard import guard_translation
+        for case in pr["guard_cases"]:
+            actual = guard_translation(case["ja"], case["input"], case.get("context", ""))
+            if actual != case["expected"]:
+                viol.append({"rj": "fixture", "file": "", "hit": "deterministic guard mismatch", "text": actual})
+        return max(0, 100 - 20 * len(viol)), {"viol": viol, "n_viol": len(viol), "targets": targets}
+    if pr.get("timestamp_assertions"):
+        for rj in targets:
+            rid = latest_run(rj)
+            for case in pr["timestamp_assertions"]:
+                found = []
+                if rid:
+                    for p in glob.glob(os.path.join(RUNS, rid, "05_term_lock", rj, "*.lrc")):
+                        if case["track_contains"] not in os.path.basename(p):
+                            continue
+                        for line in io.open(p, encoding="utf-8-sig"):
+                            match = re.match(r"\[(\d+):(\d+\.\d+)\](.*)", line.strip())
+                            if match and abs(int(match[1]) * 60 + float(match[2]) - case["time"]) < 0.025:
+                                found.append(match[3])
+                if (len(found) != 1
+                        or ("expected" in case and found != [case["expected"]])
+                        or any(word in text for word in case.get("forbidden", []) for text in found)):
+                    viol.append({"rj": rj, "file": case["track_contains"], "hit": "timestamp assertion", "text": " / ".join(found)})
+        return max(0, 100 - 20 * len(viol)), {"viol": viol, "n_viol": len(viol), "targets": targets}
+
     for rj in targets:
         rid = latest_run(rj)
         if not rid:
@@ -193,6 +219,13 @@ def main():
     a = ap.parse_args()
 
     spec = json.load(io.open(PROBES, encoding="utf-8"))
+    guards_path = os.path.join(ROOT, "presets", "guard_probes.json")
+    if os.path.isfile(guards_path):
+        existing = {p["id"] for p in spec["probes"]}
+        for probe in json.load(io.open(guards_path, encoding="utf-8")):
+            if probe["id"] not in existing:
+                spec["probes"].append(probe)
+                existing.add(probe["id"])
     all_rjs = sample_rjs()
     cache = {}
 

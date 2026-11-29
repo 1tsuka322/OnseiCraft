@@ -1,0 +1,43 @@
+[
+  {
+    "id": "DLR-V37-CONTEXT",
+    "dim": "DLR",
+    "severity": "P0",
+    "status": "active",
+    "scene": "Source-anchored contextual mappings",
+    "guard_cases": [
+      {
+        "ja": "こちょこちょ",
+        "input": "……",
+        "expected": "挠痒痒"
+      },
+      {
+        "ja": "こちょこちょこちょ",
+        "input": "……",
+        "expected": "挠痒痒 挠痒痒"
+      },
+      {
+        "ja": "こちょ?",
+        "input": "错误",
+        "expected": "痒吗？"
+      },
+      {
+        "ja": "カリカリー",
+        "input": "耳屎",
+        "expected": "沙沙……",
+        "context": "耳かき"
+      },
+      {
+        "ja": "小さいの",
+        "input": "小穴",
+        "expected": "小的那个",
+        "context": "耳垢"
+      },
+      {
+        "ja": "小さな穴",
+        "input": "小孔",
+        "expected": "小穴"
+      }
+    ]
+  }
+]

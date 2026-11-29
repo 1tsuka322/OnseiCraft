@@ -62,6 +62,7 @@ CONFIG_LOCAL = os.path.join(os.path.dirname(CONFIG), "pipeline.local.json")
 # 生产知识表：**唯一真相**在 data/style/，这里只登记「参与版本化的是哪些文件」。
 # role 用于「这条产物依赖哪类知识」的追溯与失效判断。
 KNOWLEDGE_FILES = [
+    ("context_terms.json", "translate", "确定性上下文词映射"),
     ("asr_errata.json", "asr_fix", "已核实 ASR 错字表"),
     ("do_not_change.json", "asr_fix", "表记差异白名单（不得当错字改）"),
     ("glossary.json", "translate", "术语表（进 prompt 的那张）"),
@@ -82,6 +83,7 @@ DEFAULTS = {
     # 实际换了环境（R154 实测：pipeline.json 里那条早就没了）。
     # 要指定就设 KIKOERU_PYTHON，或在 pipeline.json 里加 "python"。
     "python": os.environ.get("KIKOERU_PYTHON", ""),
+    "slots": 1,
     "device": "cuda",
     "compute": "float16",
     # ⚠️ DEFAULTS 必须与**交付口径**一致（2026-10-30 修正）。

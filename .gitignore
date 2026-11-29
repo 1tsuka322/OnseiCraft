@@ -88,3 +88,6 @@ onseicraft/
 work/samples/_broken/
 work/samples/_old_*/
 /work/samples/_meta/*.local.json
+
+# Local rollback archives and private runtime configuration
+/backup/

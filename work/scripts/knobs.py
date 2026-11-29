@@ -39,7 +39,7 @@ def snapshot():
 # 所以标签本身不能是写死的常量。`translate.py`（初译草稿）与 `polish.py`（成品）
 # 共用这一张表，避免两处各写一份、跑 Sakura 却标 Qwen。
 ENGINE_TAGS = {
-    "sakura": "Sakura-7B-Qwen2.5-v1.0",
+    "sakura": "Sakura-GalTransl-7B-v3.7-IQ4_XS",
     "hymt": "HY-MT1.5-7B",
     "qwen3": "Qwen3-8B",
 }

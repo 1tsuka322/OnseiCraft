@@ -51,6 +51,9 @@ jobs:
       - name: Semantic-coverage gate selftest (9 cases)
         run: python work/scripts/semantic_coverage.py --selftest
 
+      - name: Translation guard regressions
+        run: python work/scripts/test_translation_guard.py
+
       - name: Byte-compile everything
         run: python -m compileall -q work/pipeline work/scripts
 

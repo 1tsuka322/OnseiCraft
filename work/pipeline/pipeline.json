@@ -9,10 +9,10 @@
   "spk_prefix": false,
   "track_memory": false,
   "system_mode": "strong",
-  "slots": 2,
+  "slots": 1,
   "diarize": false,
   "diarize_thr": 0.3,
-  "_slots_note": "slots=2 是现网默认（快一倍）；slots=1 时 llama.cpp 单槽解码，产出可逐字节复现（A/A 噪声底从 17% 降到 0），代价约 2 倍时间。要严格复现时 `pipeline run --slots 1`。",
+  "_slots_note": "生产固定单槽，与 v3.7 回归测试一致，避免跨槽位上下文污染",
   "polish_engine": "q5",
   "_polish_engine_note": "04 润色用的模型（q5=Qwen2.5-7B-Instruct）。不能跟 engine(hymt) 共用：纯翻译模型做不了「规则+术语+编号协议」的润色。",
   "_python_note": "不写死解释器路径：默认用运行 pipeline.py 的那个解释器。要指定就设 KIKOERU_PYTHON 或在本文件加 \"python\"。",
@@ -22,5 +22,6 @@
   "asr_latin_cleanup": true,
   "_asr_latin_cleanup_note": "01 阶段末尾清 Whisper 在非语音段吐的英文（全库实测 58 段/7 部）。确定性，不需要模型。",
   "seg_flush_chars": 10,
-  "chunk": 4
+  "chunk": 4,
+  "translation_profile": "galtransl-v3.7"
 }

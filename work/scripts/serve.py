@@ -60,8 +60,8 @@ QWEN3_DIR = _cfg("qwen3_dir", os.path.join(_MODELS, "qwen3-8b-gguf"))
 Q5 = _cfg("model_q5", os.path.join(GGUF_DIR, "qwen2.5-7b-instruct-q5_k_m-00001-of-00002.gguf"))
 Q4 = _cfg("model_q4", os.path.join(GGUF_DIR, "qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf"))
 Q3_8B = _cfg("model_qwen3", os.path.join(QWEN3_DIR, "Qwen3-8B-Q5_K_M.gguf"))
-SAKURA_DIR = _cfg("sakura_dir", os.path.join(_MODELS, "sakura-7b"))
-SAKURA = _cfg("model_sakura", os.path.join(SAKURA_DIR, "sakura-7b-v1.0-iq4xs.gguf"))
+SAKURA_DIR = _cfg("sakura_dir", os.path.join(_MODELS, "galtransl-v3.7"))
+SAKURA = _cfg("model_sakura", os.path.join(SAKURA_DIR, "Sakura-Galtransl-7B-v3.7-IQ4_XS.gguf"))
 # HY-MT 1.5（腾讯混元，WMT25 冠军升级版）——**翻译专用**模型，用于「初译」通道
 # （KIKOERU_ENGINE=hymt）。官方 GGUF，Q4_K_M 约 4.3GB。它不是聊天模型，
 # prompt 必须明确「把下面的文本翻译成中文」，见 translate.py 的 hymt 分支。
@@ -89,7 +89,7 @@ MODELS = {
     # 「联系上下文正确使用人称代词」——正对本工程「日文省略主语导致看不懂」的痛点。
     # 可由本地配置指定：SakuraLLM/Sakura-7B-Qwen2.5-v1.0-GGUF
     # 注意它有自己的 prompt 格式与采样参数（temp 0.1 / top_p 0.3），详见 translate.py 的 sakura 分支。
-    "sakura": (SAKURA, 4300, 24576, 3, False, False),
+    "sakura": (SAKURA, 4300, 16384, 1, True, False),
     # HY-MT 1.5 翻译专用：只做初译，风格交给 polish。Q4_K_M ~4.3GB。
     "hymt":   (HYMT,   4400, 24576, 3, False, False),
 }
@@ -138,6 +138,8 @@ def start(force=None):
             print("KIKOERU_SLOTS=%d（覆盖默认并行槽数，评估用）" % slots)
         except ValueError:
             pass
+    if key == "sakura":
+        slots = 1
     if not os.path.exists(gguf):
         print("模型不存在:", gguf)
         sys.exit(1)
@@ -157,6 +159,8 @@ def start(force=None):
            "-np", str(slots), "-ngl", "99", "-fa", "on", "-t", "8",
            "--seed", str(_seed),
            "--host", HOST, "--port", str(PORT)]
+    if key == "sakura":
+        cmd += ["--chat-template", "chatml"]
     if kv_q8:
         cmd += ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]
     if jinja:

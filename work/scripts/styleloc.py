@@ -50,7 +50,7 @@ import hashlib
 # 缺了就跑不动的表
 REQUIRED = ("asr_errata.json", "glossary.json")
 # 缺了只是「该能力未启用」的表
-OPTIONAL = ("terms_db.json", "translit_ok.txt", "ono_ja.txt",
+OPTIONAL = ("context_terms.json", "terms_db.json", "translit_ok.txt", "ono_ja.txt",
             "do_not_change.json", "pin_sets.json", "coverage.json",
             "stats.json", "user_rules.txt", "asrfix_fewshot.md")
 

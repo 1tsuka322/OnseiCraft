@@ -32,12 +32,12 @@ ITEMS = [
     },
     {
         "key": "model_sakura",
-        "label": "翻译 · Sakura-7B（IQ4_XS）",
+        "label": "翻译 · Sakura-GalTransl v3.7（IQ4_XS）",
         "desc": "约 4.2 GB。日中翻译，懂 ACGN 词汇。",
         "kind": "hf",
-        "repo": "SakuraLLM/Sakura-7B-Qwen2.5-v1.0-GGUF",
-        "only": ["sakura-7b-qwen2.5-v1.0-iq4xs.gguf"],
-        "subdir": "sakura-7b",
+        "repo": "SakuraLLM/Sakura-GalTransl-7B-v3.7",
+        "only": ["Sakura-Galtransl-7B-v3.7-IQ4_XS.gguf"],
+        "subdir": "galtransl-v3.7",
         "approx": 4.2,
     },
     {
@@ -259,7 +259,7 @@ def apply_to_config(it, path):
         gguf = None
         for dp, _, fs in os.walk(path):
             for f in fs:
-                if f.endswith(".gguf"):
+                if f == "Sakura-Galtransl-7B-v3.7-IQ4_XS.gguf":
                     gguf = os.path.join(dp, f)
                     break
             if gguf:

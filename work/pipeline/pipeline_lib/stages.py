@@ -808,10 +808,10 @@ STAGES = {
     },
     "03_translate": {
         "desc": lambda ctx: "初译（%s）" % _engine_label(ctx.cfg.get("engine", "hymt")), "gpu": True,
-        "knowledge": ["glossary.json", "pin_sets.json", "user_rules.txt", "terms_db.json"],
+        "knowledge": ["context_terms.json", "glossary.json", "pin_sets.json", "user_rules.txt", "terms_db.json"],
         # 由 selftest S7 维护：必须是「本阶段脚本 + import 闭包」。
         # 漏登记 = 改了代码但指纹不变（R156 的 03 盲区，就是靠 S7 才扫出来的）。
-        "code": ["knobs.py", "translate.py", "serve.py", "cues.py", "asr_words.py", "polish.py",
+        "code": ["translation_guard.py", "knobs.py", "translate.py", "serve.py", "cues.py", "asr_words.py", "polish.py",
                  "pragmatics_hints.py", "asr_halluc.py", "entity_ledger.py", "lock_match.py",
                  "mask_nonlexical.py", "rootloc.py", "scan_violations.py", "styleloc.py",
                  "term_lock.py"],
@@ -834,9 +834,9 @@ STAGES = {
                              else "风格润色（%s + E1 锁 + A8）"
                                   % _engine_label(ctx.cfg.get("polish_engine", "q5"))),
         "gpu": True,
-        "knowledge": ["glossary.json", "hard_rules.txt", "user_rules.txt",
+        "knowledge": ["context_terms.json", "glossary.json", "hard_rules.txt", "user_rules.txt",
                       "parallel.json", "pin_sets.json"],
-        "code": ["polish.py", "serve.py", "cues.py", "mask_nonlexical.py",
+        "code": ["translation_guard.py", "polish.py", "serve.py", "cues.py", "mask_nonlexical.py",
                  "knobs.py", "postprocess.py", "pragmatics_hints.py", "entity_ledger.py",
                  "term_repair.py", "term_lock.py",
                  # 以下由 selftest S7 扫出来的真实 import（2026-10-30 补）
@@ -860,7 +860,7 @@ STAGES = {
                       "terms_db.json"],
         # 由 selftest S7 维护：必须是「本阶段脚本 + import 闭包」。
         # 漏登记 = 改了代码但指纹不变（R156 的 03 盲区，就是靠 S7 才扫出来的）。
-        "code": ["knobs.py", "knobs.py", "term_lock.py", "scan_violations.py", "styleloc.py", "asr_halluc.py",
+        "code": ["translation_guard.py", "knobs.py", "knobs.py", "term_lock.py", "scan_violations.py", "styleloc.py", "asr_halluc.py",
                  "asr_words.py", "cues.py", "entity_ledger.py", "lock_match.py",
                  "mask_nonlexical.py", "polish.py", "pragmatics_hints.py", "rootloc.py"],
         "run": stage_term_lock,
@@ -876,7 +876,7 @@ STAGES = {
                       "translit_ok.txt", "ono_ja.txt"],
         # 由 selftest S7 维护：必须是「本阶段脚本 + import 闭包」。
         # 漏登记 = 改了代码但指纹不变（R156 的 03 盲区，就是靠 S7 才扫出来的）。
-        "code": ["knobs.py", "check.py", "empty_check.py", "scan_violations.py", "errata_audit.py",
+        "code": ["translation_guard.py", "knobs.py", "check.py", "empty_check.py", "scan_violations.py", "errata_audit.py",
                  "test_regressions.py", "repair_overlay.py", "semantic_coverage.py",
                  "lock_coverage.py", "lexical_audit.py", "person_audit.py",
                  "styleloc.py", "rootloc.py", "asr_halluc.py", "asr_words.py", "cues.py",
