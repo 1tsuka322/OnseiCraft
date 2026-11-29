@@ -16,8 +16,8 @@ lock 格式（data/style/locks/<RJ>.json）：
   "文件名.mp3.lrc|[03:51.36]": {"zh": "锁定译文", "ja": "日文锚点", "old": "原译文"}
 
 用法：
-  python tmp/daily/repair_to_lock.py --dry     # 只看会写什么
-  python tmp/daily/repair_to_lock.py           # 真写（自动备份）
+  python work/scripts/repair_to_lock.py --dry --plan repair_RJ9000001.json
+  python work/scripts/repair_to_lock.py --plan repair_RJ9000001.json --run-id <run_id>
 """
 import argparse
 import glob
@@ -37,17 +37,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # 导致「缺 plan」全报错、一条锁也没写成。与 paths.ROOT 同口径：work 才是 ROOT。
 ROOT = os.path.dirname(HERE)
 LOCKS = os.path.join(ROOT, "data", "locks")   # 与 lock_coverage.py 同口径（不是 data/style/locks）
-
-# plan 文件 → run_id（人工确认过，写死比猜安全）
-PLAN_RUN = {
-    "RJ1058739": "20261028-201043_RJ1058739_production",
-    "RJ1623028": "20261028-203424_RJ1623028_production",
-    "RJ01654115": "20261029-010039_RJ01654115_production",
-    "RJ426223": "20261029-015605_RJ426223_production",
-    "RJ1019849": "20261029-024410_RJ1019849_production",
-    "RJ416595": "20261029-040134_RJ416595_production",
-    "RJ1065777": "20261029-054251_RJ1065777_production",
-}
 
 
 def ts_key(start):
@@ -71,35 +60,32 @@ def read_lrc_map(path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry", action="store_true")
-    ap.add_argument("--plan", action="append", default=[],
-                    help="指定 plan 文件（可多次）。不给则扫默认的 repair_person_<RJ>.json")
+    ap.add_argument("--plan", action="append", required=True, help="指定包含作品号的 plan 文件（可多次）")
+    ap.add_argument("--run-id", help="同一作品有多个运行目录时，明确指定要绑定的运行 ID")
     a = ap.parse_args()
+    if a.run_id and len(a.plan) != 1:
+        ap.error("--run-id 只适用于一个 plan")
 
-    # ---- 构造待处理清单 (plan_path, rj, run_id) ----
     items = []
-    if a.plan:
-        for pp in a.plan:
-            cand = [pp, os.path.join(ROOT, pp)]
-            path = next((c for c in cand if os.path.exists(c)), None)
-            if not path:
-                print("⚠️ 找不到 plan：%s" % pp)
-                continue
-            m = re.search(r"(RJ\d+)", os.path.basename(path))
-            if not m:
-                print("⚠️ 文件名里没有 RJ 号：%s" % os.path.basename(path))
-                continue
-            rj = m.group(1)
-            rid = PLAN_RUN.get(rj)
-            if not rid:
-                found = sorted(glob.glob(os.path.join(ROOT, "runs", "*_%s_production" % rj)))
-                if not found:
-                    print("⚠️ 找不到 %s 的 run" % rj)
-                    continue
-                rid = os.path.basename(found[-1])
-            items.append((path, rj, rid))
-    else:
-        for rj, rid in PLAN_RUN.items():
-            items.append((os.path.join(ROOT, "tmp", "daily", "repair_person_%s.json" % rj), rj, rid))
+    for pp in a.plan:
+        path = next((p for p in (pp, os.path.join(ROOT, pp)) if os.path.isfile(p)), None)
+        if not path:
+            ap.error("找不到 plan：%s" % pp)
+        match = re.search(r"(RJ[0-9]+)", os.path.basename(path))
+        if not match:
+            ap.error("plan 文件名里没有作品号：%s" % os.path.basename(path))
+        rj = match.group(1)
+        runs = sorted(glob.glob(os.path.join(ROOT, "runs", "*_%s_production" % rj)))
+        names = [os.path.basename(run) for run in runs if os.path.isdir(run)]
+        if a.run_id:
+            if a.run_id not in names:
+                ap.error("找不到与 %s 匹配的生产运行" % rj)
+            rid = a.run_id
+        elif len(names) == 1:
+            rid = names[0]
+        else:
+            ap.error("%s 的生产运行无法唯一确定，请指定 --run-id" % rj)
+        items.append((path, rj, rid))
 
     total = 0
     for pp, rj, rid in items:

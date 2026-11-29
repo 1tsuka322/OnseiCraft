@@ -5,8 +5,8 @@
 
 ```
 <repo>/                     仓库根（只放 README + 三个目录）
-├── ASMRmusic/              原始音频（不进库）
-├── kikoerusubtitle/        交付成品 LRC（不进库）
+├── audio/              原始音频（不进库）
+├── output/        交付成品 LRC（不进库）
 └── work/                   ← ROOT：全部工作文件（代码/文档/数据/运行产物/临时）
 ```
 
@@ -19,7 +19,7 @@ import os
 import sys
 
 ROOT = os.path.abspath(os.environ.get("KIKOERU_ROOT", os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
-# 仓库根 = work 的上一级。ASMRmusic / kikoerusubtitle 挂在这一层。
+# 仓库根 = work 的上一级。audio / output 挂在这一层。
 BASE = os.path.dirname(ROOT)
 
 SCRIPTS = os.path.join(ROOT, "scripts")
@@ -31,10 +31,10 @@ STYLE = (os.environ.get("KIKOERU_STYLE")
          or (_LOCAL_STYLE if os.path.isdir(_LOCAL_STYLE) else _PRESETS))
 DRAFT = os.path.join(ROOT, "data", "draft")
 # 成品与音频都在 work 外面（仓库根），别用 ROOT 拼。
-PROD = os.environ.get("KIKOERU_PROD", os.path.join(BASE, "kikoerusubtitle"))
-AUDIO = os.environ.get("KIKOERU_AUDIO", os.path.join(BASE, "ASMRmusic"))
+PROD = os.environ.get("KIKOERU_PROD", os.path.join(BASE, "output"))
+AUDIO = os.environ.get("KIKOERU_AUDIO", os.path.join(BASE, "audio"))
 # 成品回收站留在 work 里（它是工作产物，不是交付物）
-REC = os.environ.get("KIKOERU_REC", os.path.join(ROOT, "kikoerusubtitle_rec"))
+REC = os.environ.get("KIKOERU_REC", os.path.join(ROOT, "output_recycle"))
 LOCKS = os.path.join(ROOT, "data", "locks")
 OVERLAY = os.path.join(ROOT, "data", "repair_overlay")
 

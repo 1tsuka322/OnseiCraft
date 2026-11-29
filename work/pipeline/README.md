@@ -15,7 +15,7 @@ pipeline/
     knowledge.py         知识表版本 + 提案 + 事务化合并
     queue.py             文件锁（token）+ GPU 串行队列
     cli.py               命令实现
-    selftest.py          13 条 P0 断言
+    selftest.py          19 条自检断言
   tools/dashboard.py     只读看板 → runs/dashboard.html
   pipeline.json          配置（解释器 / 引擎 / slots / profile）
   VERSION                版本号
@@ -24,17 +24,16 @@ pipeline/
 
 ## 快速开始
 
-```bash
-PY="C:/Users/zyk/data/binaries/python/envs/default/Scripts/python.exe"
-cd $KIKOERU_ROOT
+以下命令从仓库根运行。
 
-"$PY" work/pipeline/pipeline.py version          # 看版本
-"$PY" work/pipeline/pipeline.py selftest         # 13 条断言（沙箱内跑，不碰生产）
-"$PY" work/pipeline/pipeline.py status           # 有哪些 run、跑到哪
-"$PY" work/pipeline/pipeline.py run --project RJxxxxxxx --source ASMRmusic/RJxxxxxxx
-"$PY" work/pipeline/pipeline.py check --run <run_id>
-"$PY" work/pipeline/pipeline.py promote --run <run_id> --dry-run
-"$PY" pipeline/tools/dashboard.py           # 生成 runs/dashboard.html
+```bash
+python work/pipeline/pipeline.py version
+python work/pipeline/pipeline.py selftest
+python work/pipeline/pipeline.py status
+python work/pipeline/pipeline.py run --project RJxxxxxxx --source audio/RJxxxxxxx
+python work/pipeline/pipeline.py check --run <run_id>
+python work/pipeline/pipeline.py promote --run <run_id> --dry-run
+python work/pipeline/tools/dashboard.py  # 已有 run 时生成 work/runs/dashboard.html
 ```
 
 ## 三条硬规矩
@@ -46,12 +45,12 @@ cd $KIKOERU_ROOT
 
 ## 版本号规则
 
-- 测试版：`vX.Y.Z-beta.N`（当前 `v0.1.0-beta.1`）
+- 测试版：`vX.Y.Z-beta.N`（当前值见 [VERSION](VERSION)）
 - 正式版：`vX.Y.Z`
 - 发版动作：改 `VERSION` → `CHANGELOG.md` 顶部按日期加一节 → `selftest` 全过 → 重新生成看板。
 
 ## 完整文档
 
-- 设计与边界：`docs/PIPELINE.md`（为什么这么设计 / 命令 / manifest 字段 / 已知缺口）
-- 工作台入口：`docs/WORKBENCH.md`
-- 外部模型协作与合规红线：`CONTRIBUTING.md`
+- 管线设计与用法见 [PIPELINE.md](../docs/PIPELINE.md)
+- 本机工作台入口是 `work/internal/docs/WORKBENCH.md`
+- 参与方式见 [CONTRIBUTING.md](../CONTRIBUTING.md)

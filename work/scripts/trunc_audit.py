@@ -9,14 +9,14 @@ R1 `dangling`  行尾是悬空虚词/介词（「的」「在」「把」「被�
 R2 `unclosed`  引号/括号/书名号未闭合（「『』」计一对，允许跨行 → 只在**行内**开而不闭才算）；
 R3 `cut_comma` 行末以逗号/顿号「，」「、」收束——正常应留空，说明这行被从中间砍断了。
 
-⚠️ 2026-11-08 用户拍板废除「句末句号」规范（依据 Gemini GM5：番剧字幕组 / Netflix /
-   DLsite 官方汉化行末一律不加句号）。原来的 R3 `no_punct`（≥12 字无句末标点）因此在
+⚠️ 2026-11-08 用户拍板废除「句末句号」规范（依据 Gemini GM5：番剧字幕组 / 流媒体字幕 /
+   发行版中文字幕行末一律不加句号）。原来的 R3 `no_punct`（≥12 字无句末标点）因此在
    全库必然全红、失去判别力，已改为只抓「行末逗号」这一确定性截断信号。
 
 ⚠️ 不判「长度比」：那是语义判断，需要初译对照，且 GPT 明确说只能当高召回筛子。
 
 用法：
-  python trunc_audit.py [--dir kikoerusubtitle] [--json out.json] [--md out.md]
+  python trunc_audit.py [--dir output] [--json out.json] [--md out.md]
 """
 import argparse
 import collections
@@ -24,6 +24,8 @@ import glob
 import json
 import os
 import re
+
+import rootloc
 
 ROOT = os.environ.get("KIKOERU_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -59,7 +61,7 @@ def scan_line(t):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", default=os.path.join(ROOT, "kikoerusubtitle"))
+    ap.add_argument("--dir", default=rootloc.PROD)
     ap.add_argument("--json", default=os.path.join(ROOT, "regset/r127/trunc_audit.json"))
     ap.add_argument("--md", default=os.path.join(ROOT, "docs/terms/TRUNC_AUDIT_20261025.md"))
     a = ap.parse_args()
@@ -82,7 +84,7 @@ def main():
             # 本行 ≥12 字无句末标点，但**下一行紧接着**（≤1.2 秒）→ 那是同一 cue
             # 按 `MAX_LINE_SEC=7.0` 拆出来的显示行，不是「被砍掉后半」。
             # 换 large-v3 后 ASR 段更碎（均 3.3s vs 6.0s）→ 拆行更频繁，
-            # RJ01654115 单部 no_punct 涨到 220 条，全是这个原因。
+            # RJ80000009 单部 no_punct 涨到 220 条，全是这个原因。
             # 不豁免的话真截断会被淹没（R3 是「疑似」，本来就不是硬判据）。
             nxt_ts, nxt = None, ""
             for j in range(i + 1, min(i + 4, len(lines))):

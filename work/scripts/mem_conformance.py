@@ -71,7 +71,7 @@ def term_class(ja, zh, gloss):
 
 def main():
     ap = argparse.ArgumentParser(description="轨级记忆遵守率报表（确定性，不调模型）")
-    ap.add_argument("--out-dir", required=True, help="成品 LRC 目录（kikoerusubtitle/<rj>）")
+    ap.add_argument("--out-dir", required=True, help="成品 LRC 目录（output/<rj>）")
     ap.add_argument("--mem-dir", required=True, help="draft/<rj>/track_memory")
     ap.add_argument("--asr-dir", required=True, help="draft/<rj>/asr（版本选择见 pick_asr）")
     ap.add_argument("--glossary", default="", help="style/glossary.json（不给则全部按 memory_only）")

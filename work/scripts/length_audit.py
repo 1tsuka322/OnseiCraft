@@ -44,7 +44,7 @@ GM9 的 100 条判定里这两类共 21 条（13 漏译 + 8 脑补），`lexical
 判定改动好坏请用 `scripts/ab03.py`（带 A/A 噪声地板）。
 
 用法：
-    python scripts/length_audit.py --rj RJ01654115
+    python scripts/length_audit.py --rj RJ80000009
     python scripts/length_audit.py --json /tmp/len.json
 """
 import argparse
@@ -53,6 +53,8 @@ import json
 import os
 import re
 import sys
+
+import rootloc
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault('KIKOERU_CUE_PIPELINE', '1')
@@ -227,7 +229,7 @@ def audit(rj):
             if not zhs:
                 continue
             # ⚠️ 用空格拼，不能 `"".join`：显示行是分开的两句，直接拼会造出假词
-            # （RJ1458584 实测：`…艾尔 M M` + `M 莉娜…` 拼成 `MM` → 触发 2 字母拉丁判据）
+            # （RJ80000076 实测：`…艾尔 M M` + `M 莉娜…` 拼成 `MM` → 触发 2 字母拉丁判据）
             zh_all = " ".join(zhs)
             a, b = cnt(ja), cnt(zh_all)
             kind, why, score = None, [], 0
@@ -264,8 +266,7 @@ def main():
     if a.rj:
         rjs = [a.rj]
     else:
-        base = os.path.dirname(ROOT)
-        rjs = sorted(os.path.basename(p) for p in glob.glob(os.path.join(base, 'kikoerusubtitle', 'RJ*'))
+        rjs = sorted(os.path.basename(p) for p in glob.glob(os.path.join(rootloc.PROD, 'RJ*'))
                      if os.path.isdir(p))
 
     rows = []

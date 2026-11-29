@@ -599,7 +599,7 @@ def group_text(rows, segs, i, bridge_prev=False):
             idx.insert(0, k)
     # ⚠️ 2026-11-10（GPT R3 Q4）：显示行之间用空格拼，不 `"".join`。
     # 直接拼会让相邻两行的字粘成一个并不存在的「词」，下游按词判断时误报
-    # （同 lexical_audit 的 `M`+`M`→`MM`，RJ1458584 实测）。
+    # （同 lexical_audit 的 `M`+`M`→`MM`，RJ80000076 实测）。
     zh = " ".join(rows[k][1] for k in idx)
     return ja, zh, idx
 
@@ -1430,7 +1430,7 @@ def main():
     ap.add_argument("--out", default=DEF_OUT)
     # 2026-10-26：run 级口径。管线在 runs/<id>/ 里跑门禁时，
     # 必须扫**这次 run 的产物**而不是生产目录，否则 16 个 run 的 scan 数字全一样。
-    ap.add_argument("--lrc-root", default="", help="LRC 根目录（默认 kikoerusubtitle）")
+    ap.add_argument("--lrc-root", default="", help="LRC 根目录（默认 output）")
     ap.add_argument("--asr-root", default="", help="ASR 根目录（默认 data/draft）")
     ap.add_argument("--rj", default="", help="只扫这个作品号（逗号分隔可多个）")
     a = ap.parse_args()

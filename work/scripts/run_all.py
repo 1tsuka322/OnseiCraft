@@ -3,7 +3,7 @@ r"""
 ⚠️ 2026-10-26 起：**生产请用 `pipeline/pipeline.py`**（有 manifest/指纹/断点续跑/门禁）。
 本脚本保留作「单步调试 + 快速手跑」，不再作为交付入口（见 docs/PIPELINE.md）。
 
-一键流水线：识别 -> 翻译 -> 风格润色 -> 校验 -> 输出到 kikoerusubtitle/<名称>/
+一键流水线：识别 -> 翻译 -> 风格润色 -> 校验 -> 输出到 output/<名称>/
 
 用法：
   python run_all.py <音频目录> <输出文件夹名(通常=作品RJ号)> [--ext wav|mp3|auto]
@@ -16,7 +16,7 @@ r"""
 目录约定：
   中间产物  $KIKOERU_ROOT/data/draft/<名称>/asr      识别日文 JSON
             $KIKOERU_ROOT/data/draft/<名称>/draft    机器初译 LRC
-  最终字幕  $KIKOERU_ROOT/kikoerusubtitle/<名称>/<文件名>.lrc
+  最终字幕  $KIKOERU_ROOT/output/<名称>/<文件名>.lrc
   风格资料  $KIKOERU_ROOT/data/style（由 kikoeru-style-learn 生成）
 """
 import os

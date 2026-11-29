@@ -221,7 +221,7 @@ def main():
                          "用于「覆盖层记了改动但成品没落盘」这类补救）")
     ap.add_argument("--zh", default="", help="直接给定正确译文（跳过模型）")
     ap.add_argument("--lrc", default="", help="直接指定 LRC 路径（调试/副本上验证用，"
-                                             "跳过 kikoerusubtitle/<rj> 的自动查找）")
+                                             "跳过 output/<rj> 的自动查找）")
     ap.add_argument("--asr", default="", help="直接指定 ASR json 路径（配合 --lrc）")
     ap.add_argument("--ctx", type=int, default=3, help="带几行上文（默认 3）")
     ap.add_argument("--apply", action="store_true", help="写盘（默认干跑）")

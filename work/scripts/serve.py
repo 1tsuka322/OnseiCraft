@@ -52,8 +52,9 @@ def _cfg(key, default=""):
     return _CFG_MODELS.get(key) or default
 
 
-LLAMA_DIR = _cfg("llama_dir", "D:/llama.cpp")
-_MODELS = _cfg("models_dir", "D:/models")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LLAMA_DIR = _cfg("llama_dir", os.path.join(ROOT, "llama.cpp"))
+_MODELS = _cfg("models_dir", os.path.join(ROOT, "models"))
 GGUF_DIR = _cfg("gguf_dir", os.path.join(_MODELS, "qwen2.5-7b-instruct-gguf"))
 QWEN3_DIR = _cfg("qwen3_dir", os.path.join(_MODELS, "qwen3-8b-gguf"))
 Q5 = _cfg("model_q5", os.path.join(GGUF_DIR, "qwen2.5-7b-instruct-q5_k_m-00001-of-00002.gguf"))
@@ -86,7 +87,7 @@ MODELS = {
     "qwen3":  (Q3_8B,  5900, 16384, 2, True,  True),
     # SakuraLLM：专为「日→中」训练的 ACGN 微调（Qwen2.5-7B 底模），官方卖点第一条就是
     # 「联系上下文正确使用人称代词」——正对本工程「日文省略主语导致看不懂」的痛点。
-    # 来源 hf-mirror（HuggingFace 镜像）：SakuraLLM/Sakura-7B-Qwen2.5-v1.0-GGUF
+    # 可由本地配置指定：SakuraLLM/Sakura-7B-Qwen2.5-v1.0-GGUF
     # 注意它有自己的 prompt 格式与采样参数（temp 0.1 / top_p 0.3），详见 translate.py 的 sakura 分支。
     "sakura": (SAKURA, 4300, 24576, 3, False, False),
     # HY-MT 1.5 翻译专用：只做初译，风格交给 polish。Q4_K_M ~4.3GB。
@@ -171,7 +172,7 @@ def start(force=None):
         if alive():
             print("服务就绪，用时约 %d 秒 -> %s" % ((i + 1) * 2, API))
             return
-    print("启动超时，请检查 D:\\llama.cpp 下是否有 llama-server.exe 与 CUDA 运行库")
+    print("启动超时，请检查 llama.cpp 目录下是否有 llama-server.exe 与 CUDA 运行库")
 
 
 def stop():

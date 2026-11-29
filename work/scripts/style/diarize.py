@@ -29,7 +29,7 @@ import re
 MODEL_ID = "speechbrain/spkrec-ecapa-voxceleb"
 SAVEDIR = os.environ.get("SPK_MODEL_DIR", r"$KIKOERU_ROOT\data\models\spkrec-ecapa")
 # 声纹模型从 HF 拉，国内直连常失败；提前设好镜像
-os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 MIN_SEC = 1.2      # 短于这个时长的段不提声纹：喘息/呻吟的 embedding 全是噪声
 MIN_TEXT = 3       # 文本短于这个长度的也跳过（「あ」「ん」这类纯喘息）

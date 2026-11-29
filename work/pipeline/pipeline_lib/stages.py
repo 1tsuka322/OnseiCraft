@@ -302,7 +302,7 @@ def stage_asr(ctx):
            "--compute", ctx.cfg.get("compute", "float16")]
     # 模型路径**显式写在命令行上**（同时也进了 env，两条都留）：
     # 日志里那行 `$ ... asr.py ...` 是排障第一现场，2026-11-01 用户报错时
-    # 从这行完全看不出实际用哪个模型 —— 只看到 `ValueError: Invalid model size 'D:\fasterwhisperGUI-...'`。
+    # 从这行完全看不出实际用哪个模型 —— 只看到 `ValueError: Invalid model size '<model-directory>'`。
     asr_model = ctx.cfg.get("asr_model") or (ctx.cfg.get("models") or {}).get("asr_model")
     if asr_model:
         cmd += ["--model", str(asr_model)]
@@ -334,7 +334,7 @@ def stage_asr(ctx):
     _outs = glob.glob(os.path.join(target, "*.json"))
     # ⚠️ 只数 json 个数是**不够的**（2026-11-07 实测）：asr.py 单轨失败时会写一个
     # `{"segments": [], "error": "..."}` 留痕文件 —— 个数对得上，内容却是空的。
-    # RJ1667609 就是这样「1 个输入 / 1 个 json / 0 行字幕」一路绿到 06，
+    # RJ80000016 就是这样「1 个输入 / 1 个 json / 0 行字幕」一路绿到 06，
     # 最后靠 empty 门禁兜住。所以判据必须是**有效产物**：segments 非空且无 error。
     _bad = []
     for _jp in _outs:
@@ -538,7 +538,7 @@ def stage_term_lock(ctx):
         return {"outputs": [], "gate": None, "extra": {"dry_run": True}}
     # 每次从 04 重建 05（幂等）。
     # ⚠️ 2026-10-29 改：原来「先全删再复制」，每部要删 N 个文件（N=轨数）——
-    # RJ377265 25 轨就是 25 次删除，实测撞上 safe-delete hook 的「单轮 50 次」上限，
+    # RJ80000001 25 轨就是 25 次删除，实测撞上 safe-delete hook 的「单轮 50 次」上限，
     # 全库重跑跑到第 3 部就被拦死（`SAFE_DELETE_BULK_CONFIRM_REQUIRED`），
     # 表现为「锁删不掉、阶段起不来」，和 R155 记的那个坑同源。
     # 改成「先复制覆盖、再删这一轮没有的旧文件」：幂等性完全一致（最终状态相同），
@@ -611,7 +611,7 @@ GATE_DEFS = {
         ctx.py, _script("slot_guard.py"), effective_asr(ctx), ctx.draft_dir(),
         final_dir(ctx), "--report", os.path.join(d, "slot_guard.json")]},
     # 人称风险（2026-11-06）：原文前后 6s 内没有任何他者实体，译文却出现「她/他」。
-    # 实测 RJ1058739：报 16 行、**零误报**（漏报 4 行，被「实体/引用」规则放过）。
+    # 实测 RJ80000013：报 16 行、**零误报**（漏报 4 行，被「实体/引用」规则放过）。
     # 只报不改：日文常不标性别，且 `先生、優しいね` 这类既可能叫听者也可能谈第三人。
     # 背景：翻译层 5 条路（PERSON_LOCK/STYLE_RULES/prompt 冲突/块边界/事实注入）全无效，
     # 只剩 CHUNK 3→4 把 22 行降到 15 行 —— 修不掉就至少要让人知道哪几行要看。

@@ -2,11 +2,9 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 
-rem 解释器：优先环境变量 KIKOERU_PYTHON，否则用本机装了 PySide6 的那个 venv。
-rem 换机器时只改下面这一行（或设 KIKOERU_PYTHON）。
+rem 优先使用指定解释器，否则使用 PATH 中的 Python。
 set "PY=%KIKOERU_PYTHON%"
-if not exist "%PY%" set "PY=C:\Users\zyk\.workbuddy\binaries\python\envs\default\Scripts\python.exe"
-if not exist "%PY%" set "PY=python"
+if not defined PY set "PY=python"
 
 echo [OnseiCraft] 解释器：%PY%
 "%PY%" "%~dp0main.py" %*

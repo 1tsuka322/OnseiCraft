@@ -13,9 +13,9 @@
     · 能量很高但无文本（纯喘息/水声）→ 拟声段，正常
 
 用法：
-  python scripts/gap_audit.py --rj RJ1289104              # 单部
+  python scripts/gap_audit.py --rj RJ80000012              # 单部
   python scripts/gap_audit.py --all --min-gap 30          # 全库，只看 ≥30 秒
-  python scripts/gap_audit.py --rj RJ1289104 --detail     # 打印每处明细
+  python scripts/gap_audit.py --rj RJ80000012 --detail     # 打印每处明细
 """
 import argparse
 import glob
@@ -64,14 +64,14 @@ _IDX = {}
 
 
 def find_audio(run_dir, rj, name):
-    """在 ASMRmusic / samples 里找对应音频。
+    """在 audio / samples 里找对应音频。
 
-    ⚠️ ASMRmusic 的音频在子目录里（`RJ1289104/01 mp3/xxx.mp3`），不是直接放 RJ 下，
+    ⚠️ audio 的音频在子目录里（`RJ80000012/01 mp3/xxx.mp3`），不是直接放 RJ 下，
     所以要递归建索引。json 名是 `xxx.mp3.json`，音频是 `xxx.mp3`，按去扩展名的 stem 匹配。
     """
     stem = name[:-5] if name.endswith(".json") else name
     key = os.path.splitext(stem)[0]
-    for base in (os.path.join(os.path.dirname(ROOT), "ASMRmusic", rj),
+    for base in (os.path.join(os.path.dirname(ROOT), "audio", rj),
                  os.path.join(ROOT, "samples", rj)):
         if not os.path.isdir(base):
             continue
@@ -91,7 +91,7 @@ def find_audio(run_dir, rj, name):
 def vad_speech_ratio(wav, sr=16000):
     """用 Silero VAD 判断一段音频里「语音」占多少比例。
 
-    ⚠️ 为什么不能只用能量判据：2026-11-08 RJ1289104 的 241 秒「可疑空洞」
+    ⚠️ 为什么不能只用能量判据：2026-11-08 RJ80000012 的 241 秒「可疑空洞」
     （能量 vs 中位 +2.5dB），切出来单独识别只出 1 段且是幻觉
     `次の動画でお会いしましょう` —— 实际是纯音效（深喉段）。
     **能量高 ≠ 有语音。** VAD 才是判「有没有人说话」的正确工具。

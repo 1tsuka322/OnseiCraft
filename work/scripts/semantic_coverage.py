@@ -34,10 +34,10 @@ HY-MT 的安全对齐会把露骨内容**泛化成公文**，信息在初译就�
 ----
 ```bash
 # 全库体检（只读）
-python scripts/semantic_coverage.py --lrc kikoerusubtitle --asr data/draft
+python scripts/semantic_coverage.py --lrc output --asr data/draft
 
 # 单部
-python scripts/semantic_coverage.py --lrc kikoerusubtitle --rj RJ1336515 --verbose
+python scripts/semantic_coverage.py --lrc output --rj RJ80000007 --verbose
 
 # 定向修复（需要 llama-server；每条一次调用，仍不过就确定性替换/告警）
 python scripts/semantic_coverage.py --lrc <run 的 05 目录> --asr <run 的 01 目录> --fix
@@ -53,6 +53,8 @@ import re
 import sys
 
 sys.stdout.reconfigure(encoding="utf-8")
+import rootloc
+
 ROOT = os.environ.get("KIKOERU_ROOT",
                       os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -314,7 +316,7 @@ def _selftest():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--lrc", default=os.path.join(ROOT, "kikoerusubtitle"))
+    ap.add_argument("--lrc", default=rootloc.PROD)
     ap.add_argument("--asr", default=os.path.join(ROOT, "data", "draft"))
     ap.add_argument("--rj", default="")
     ap.add_argument("--table", default=None)

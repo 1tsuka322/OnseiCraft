@@ -18,7 +18,7 @@
 
 ## C-006 · Sakura 分支把「纯数字行」当幻觉清成「…」
 
-- **来源**：四模型对照实验（`internal/docs/experiments/MODEL_AB_20261105.md`），RJ416816 倒计时催眠轨
+- **来源**：四模型对照实验（`internal/docs/experiments/MODEL_AB_20261105.md`），RJ80000000 倒计时催眠轨
 - **现象**：83 条 cue 里 17 条原文是纯数字（`98` / `46` / `41`…，催眠倒计时），
   Sakura 全部输出「…」，**17/17 全灭**。人工字幕保留 `98...`，另外三个引擎也都保留。
 - **定位**：`scripts/translate.py` `_sakura_bad()`：
@@ -29,16 +29,16 @@
 - **建议改法**：`ja` 去符号后是纯数字/纯符号时，允许 `zh` 同样是纯数字；
   即把 nolang 判据的前提改成「**源语本身有文字**」。
 - **已修**（`af8edc8`）：新增 `_digitish()`，**两边都是纯数字**才放行（单向放行会让
-  「原文是台词、译文吐个 123」蒙混过关）。验证：RJ416816 重跑 03，空/「…」17 → 0；
+  「原文是台词、译文吐个 123」蒙混过关）。验证：RJ80000000 重跑 03，空/「…」17 → 0；
   `98/…` 仍判 nolang、`こんばんは/123` 仍判 nolang、`オッケー。/OK` 原例外仍生效；selftest 19/19。
-- ⚠️ **生产影响**：全库 17 部里这类行共 **95 条**（RJ377265 74 / RJ426223 7 / RJ1352698 6 /
-  RJ1228193 6 / RJ1561476 1 / RJ1065777 1），这 6 部成品会变 → 需重跑 03-06 再 promote；
+- ⚠️ **生产影响**：全库 17 部里这类行共 **95 条**（RJ80000001 74 / RJ80000002 7 / RJ80000003 6 /
+  RJ80000004 6 / RJ80000005 1 / RJ80000006 1），这 6 部成品会变 → 需重跑 03-06 再 promote；
   其余 11 部输出不变。**重跑前 03 指纹对这 17 部一律失效（未 restamp，避免替产物打包票）。**
 - **状态**：已修（待重跑 6 部）
 
 ## C-007 · `engine=q5` 会泄漏块协议（原文 + `|` + 译文一起落盘）
 
-- **来源**：同上（RJ416816，`--engine q5`）
+- **来源**：同上（RJ80000000，`--engine q5`）
 - **现象**：4 条 cue 的输出形如 `暗闇が染み込んでいく | 黑暗渐渐渗透过来`，
   即**日文原文 + 竖线 + 译文**一起进了成品；另有 2 条含日文假名残留。
   还出现凭空加句（原文 `40 39 40` → `40 39 40 | 我刚才说了吧？`）。
@@ -51,10 +51,10 @@
 ## C-001 · ASR 模型路径写死在代码里（`Invalid model size`）
 
 - **来源**：`processed/OnseiCraft-报错日志-20261101-205154.txt`（RJ911012048，OnseiCraft 0.1.3）
-- **现象**：01_asr 退出码 1，`ValueError: Invalid model size 'D:\fasterwhisperGUI-0.8.5.sfx\models\faster-whisper-large-v3'`。
+- **现象**：01_asr 退出码 1，`ValueError: Invalid model size '<model-directory>\models\faster-whisper-large-v3'`。
   诊断报告里 `asr_model` 明明是 **OK**（指向 `OnseiCraft\models\faster-whisper-large-v3`）。
 - **定位**：`scripts/asr.py` 第 28 行
-  `MODEL = os.environ.get("FW_MODEL", r"D:\fasterwhisperGUI-0.8.5.sfx\models\...")`
+  `MODEL = os.environ.get("FW_MODEL", r"<model-directory>\models\...")`
   —— **开发机绝对路径当默认值**，而且**完全绕过配置**：管线从来不把 `pipeline.local.json` 的
   `asr_model` 传给 asr.py。开发机上两者恰好指向同一目录，所以一直没暴露。
   同类残留还有 `rerun_segment.py` / `rescan_head.py`。
@@ -69,7 +69,7 @@
      - `fingerprint`：whisper 那条记录从「写死 path=None / exists=True」改成 stat 实际路径
        —— 以前**换 ASR 模型不会让 01 失效**，等于指纹替模型打包票；
      - `params.model` 改成取实际目录名（本机与旧值逐字相同，历史 run 的 params 不变）。
-- **验证**：RJ1336515 单轨用新代码重跑 01，输出 JSON 与既有 run **逐字节相同**（sha256 一致）。
+- **验证**：RJ80000007 单轨用新代码重跑 01，输出 JSON 与既有 run **逐字节相同**（sha256 一致）。
 - **状态**：已修
 
 ## C-002 · 台本对不上音轨 → 整部作品一个字都不输出
@@ -104,8 +104,8 @@
 ## C-004 · 成品目录多出一部无 run 的作品（acceptance `check.py 18/17`）
 
 - **来源**：2026-11-05 跑 `acceptance.py`
-- **现象**：`kikoerusubtitle/RJ910312304/` 有 6 个 LRC，但 `work/runs/` 里没有它的 run、
-  `ASMRmusic/` 里也没有它的音频 → 「成品 18 部 / run 17 部」。
+- **现象**：`output/RJ910312304/` 有 6 个 LRC，但 `work/runs/` 里没有它的 run、
+  `audio/` 里也没有它的音频 → 「成品 18 部 / run 17 部」。
 - **定位**：手工放进成品的交付物，未经 `promote`，因此没有指纹、没有门禁记录、无法回溯。
 - **处理**：**待用户确认**。三种出口：① 补一个 `adopt` 基线 run（可回溯但仍是 adopt）；
   ② 移出成品目录（它不在「17 部交付基线」里）；③ 接受它并把 acceptance 的口径改成

@@ -4,7 +4,7 @@
 模型不随安装包分发（whisper large-v3 约 3.1GB、Sakura-7B 约 4.2GB），
 但**不该让用户自己去找**——这里把「下载 → 放对位置 → 写进配置」全包了。
 
-下载默认走 HuggingFace 官方；国内可在设置里切镜像（hf-mirror.com）。
+可选下载从用户配置的 HTTPS 源获取文件。
 大文件支持 Range 断点续传：断了重来不会从 0 开始。
 """
 import os
@@ -18,11 +18,6 @@ from . import settings
 def models_root():
     return os.path.join(settings.BASE, "models")
 
-
-ENDPOINTS = {
-    "official": "https://huggingface.co",
-    "mirror": "https://hf-mirror.com",
-}
 
 ITEMS = [
     {
@@ -149,6 +144,9 @@ def hf_files(repo, endpoint):
 def download_hf(it, endpoint, on_progress, cancel=None):
     """返回落盘目录。on_progress(done_bytes, total_bytes, 说明)。"""
     import requests
+    endpoint = settings.optional_https_url(endpoint).rstrip("/")
+    if not endpoint:
+        raise ValueError("请先填写模型下载地址。")
     dest = target_path(it)
     os.makedirs(dest, exist_ok=True)
     files = it.get("only") or hf_files(it["repo"], endpoint)
@@ -184,15 +182,21 @@ def download_hf(it, endpoint, on_progress, cancel=None):
     return dest
 
 
-def _find_llama_release():
+def _find_llama_release(endpoint):
     """找**带 Windows 二进制**的 release。
 
     ⚠️ 不能直接用 `/releases/latest`：仓库的 latest 常是 `v0.x` 空壳（只有一个
     nightly-tag.txt），真正的 `bXXXXX` 构建在普通 release 里。
     """
     import requests
-    rels = requests.get("https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=20",
-                        timeout=30).json()
+    endpoint = settings.optional_https_url(endpoint)
+    if not endpoint:
+        raise ValueError("请先填写推理引擎发布接口。")
+    response = requests.get(endpoint, timeout=30)
+    response.raise_for_status()
+    rels = response.json()
+    if isinstance(rels, dict):
+        rels = [rels]
     for rel in rels:
         names = [a["name"] for a in rel.get("assets", [])]
         if any(n.startswith("llama-b") and "win" in n for n in names):
@@ -216,11 +220,11 @@ def _pick_llama_assets(assets, cuda):
     return [a for a in (main, runtime) if a]
 
 
-def download_llama(it, on_progress, cancel=None, cuda=True):
+def download_llama(it, endpoint, on_progress, cancel=None, cuda=True):
     import requests
     dest = target_path(it)
     os.makedirs(dest, exist_ok=True)
-    rel = _find_llama_release()
+    rel = _find_llama_release(endpoint)
     picks = _pick_llama_assets(rel.get("assets", []), cuda)
     if not picks:
         raise RuntimeError("release %s 里没有可用的 Windows 包" % rel.get("tag_name"))

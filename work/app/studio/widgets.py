@@ -3,9 +3,9 @@
 import os
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
-                               QVBoxLayout, QWidget, QFileDialog)
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import (QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QPushButton,
+                               QSizePolicy, QVBoxLayout, QWidget, QFileDialog)
 
 from . import settings, theme
 
@@ -23,10 +23,13 @@ class IconBadge(QWidget):
         p.setRenderHint(QPainter.Antialiasing, True)
         w = self.width()
         s = w / 46.0
-        p.setPen(Qt.NoPen)
-        p.setBrush(QColor("#FBEEE8"))
-        p.drawRoundedRect(QRectF(0, 0, w, w), 12 * s, 12 * s)
-        pen = QPen(QColor(theme.ACCENT), 2.4 * s)
+        p.setPen(QPen(QColor(14, 165, 233, 70), 1.2 * s))
+        grad = QLinearGradient(0, 0, w, w)
+        grad.setColorAt(0, QColor("#EFF6FF"))
+        grad.setColorAt(1, QColor("#FDF2F8"))
+        p.setBrush(QBrush(grad))
+        p.drawRoundedRect(QRectF(0.6, 0.6, w - 1.2, w - 1.2), 12 * s, 12 * s)
+        pen = QPen(QColor(theme.SECONDARY if self.kind in ("audio", "stack") else theme.ACCENT), 2.3 * s)
         pen.setCapStyle(Qt.RoundCap)
         pen.setJoinStyle(Qt.RoundJoin)
         p.setPen(pen)
@@ -205,29 +208,75 @@ class StageRow(QFrame):
 
 
 class CardButton(QFrame):
-    """首页三张卡片：图标 + 标题 + 说明，整块可点。"""
+    """首页三张二游 HUD 卡片：L 型取景框角标 + 图标 + 日文点缀编号 + 悬停微浮起。"""
     clicked = Signal()
 
-    def __init__(self, icon, title, desc, parent=None):
+    def __init__(self, icon, title, desc, tag="", parent=None):
         super(CardButton, self).__init__(parent)
         self.setObjectName("Card")
         self.setCursor(Qt.PointingHandCursor)
-        self.setMinimumHeight(150)
+        self.setMinimumHeight(148)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self._hovered = False
+        self.setAttribute(Qt.WA_Hover, True)
+
+        self._shadow = QGraphicsDropShadowEffect(self)
+        self._shadow.setBlurRadius(18)
+        self._shadow.setOffset(0, 4)
+        self._shadow.setColor(QColor(100, 116, 139, 32))
+        self.setGraphicsEffect(self._shadow)
+
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(20, 18, 20, 18)
-        lay.setSpacing(8)
+        lay.setContentsMargins(20, 16, 20, 16)
+        lay.setSpacing(7)
+        top = QHBoxLayout()
+        ic = IconBadge(icon, 44)
+        top.addWidget(ic)
+        top.addStretch(1)
+        if tag:
+            tg = QLabel(tag)
+            tg.setObjectName("CardTag")
+            top.addWidget(tg, 0, Qt.AlignTop)
+        lay.addLayout(top)
         lay.addStretch(1)
-        ic = IconBadge(icon, 46)
         t = QLabel(title)
         t.setObjectName("H2")
         d = QLabel(desc)
         d.setObjectName("Muted")
         d.setWordWrap(True)
-        lay.addWidget(ic)
         lay.addWidget(t)
         lay.addWidget(d)
         lay.addStretch(1)
+
+    def enterEvent(self, e):
+        self._hovered = True
+        self._shadow.setBlurRadius(24)
+        self._shadow.setOffset(0, 6)
+        self._shadow.setColor(QColor(14, 165, 233, 55))
+        self.update()
+        super(CardButton, self).enterEvent(e)
+
+    def leaveEvent(self, e):
+        self._hovered = False
+        self._shadow.setBlurRadius(18)
+        self._shadow.setOffset(0, 4)
+        self._shadow.setColor(QColor(100, 116, 139, 32))
+        self.update()
+        super(CardButton, self).leaveEvent(e)
+
+    def paintEvent(self, e):
+        super(CardButton, self).paintEvent(e)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        col = QColor(theme.SECONDARY if self._hovered else "#CBD5E1")
+        p.setPen(QPen(col, 1.8 if self._hovered else 1.4, Qt.SolidLine, Qt.RoundCap))
+        w, h, L, m = self.width(), self.height(), 10, 7
+        # L-shaped viewfinder corner brackets
+        p.drawLine(m, m + L, m, m); p.drawLine(m, m, m + L, m)
+        p.drawLine(w - m - L, m, w - m, m); p.drawLine(w - m, m, w - m, m + L)
+        p.drawLine(m, h - m - L, m, h - m); p.drawLine(m, h - m, m + L, h - m)
+        p.drawLine(w - m - L, h - m, w - m, h - m); p.drawLine(w - m, h - m - L, w - m, h - m)
+        p.end()
 
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.LeftButton:

@@ -6,7 +6,7 @@ cue 管线（`cues.flatten_for_cues`）**优先用 `seg["words"]`，根本不看
 而 01 层的拉丁幻觉清理（`asr_latin_halluc.py`）和 02 层的 errata（`asr_fix_scan.py`）
 历史上**都只改 `text`、没动 `words`**。
 
-后果（实测 RJ1623028）：
+后果（实测 RJ80000010）：
 - 02 把 `性液中毒症` 改成 `精液中毒症`，`text` 对了、`words` 还是旧的
   → cue 管线拿 `words` 去翻译 → 成品仍是「性液中毒症」
 - 01 把 `直近でショット` 判为幻觉、`text` 清空，`words` 还在

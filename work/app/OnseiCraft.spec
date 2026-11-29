@@ -9,7 +9,7 @@ onefile 会把这个代价乘以 6 次。onedir 只在首次加载 DLL。
 体积主要来自 ctranslate2 自带的 cuBLAS/cuDNN（cublasLt 638MB）。
 不打包它 GPU 推理就起不来；模型本身**不进包**（whisper 3GB + Sakura 4GB）。
 
-    python -m PyInstaller --noconfirm work/app/OnseiCraft.spec
+    ./work/app/build.ps1 -PortableOnly
 """
 import os
 
@@ -102,7 +102,7 @@ exe = EXE(
     # 早先为了省事用了 console=True + ShowWindow 藏窗口，结果是双击会闪一个黑框，
     # 任务栏还留个控制台——看起来就像「启动了个脚本」，用户不会接受。
     console=False,
-    icon=os.path.join(APP, "studio", "assets", "OnseiCraft.ico"),
+    icon=os.path.join(APP, "studio", "assets", "onseicraft-wave.ico"),
 )
 
 coll = COLLECT(
@@ -128,14 +128,10 @@ for _d in _DROP:
         shutil.rmtree(_p, ignore_errors=True)
         print("dropped _internal/%s" % _d)
 
-# 顺带把 work/ 铺到 exe 旁边：这样 dist 目录本身就是「绿色版」，解压即用。
-# 安装包（installer.iss）会 Excludes 掉这份、改用源目录复制，避免重复。
+# 便携版与 Inno Setup 安装包都使用这份运行文件。
 _work_dst = os.path.join(DISTPATH, "OnseiCraft", "work")
-if not os.path.isdir(_work_dst):
-    os.makedirs(_work_dst, exist_ok=True)
-    _ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.log", "pipeline.local.json")
-    for _sub in ("scripts", "pipeline", "presets"):
-        _src = os.path.join(WORK, _sub)
-        if os.path.isdir(_src):
-            shutil.copytree(_src, os.path.join(_work_dst, _sub), ignore=_ignore)
-    print("work/ staged for portable use")
+_ignore = shutil.ignore_patterns("__pycache__", "*.py[cod]", "*.log", ".bak*",
+                                 "pipeline.local.json", "app.json")
+for _sub in ("scripts", "pipeline", "presets"):
+    shutil.copytree(os.path.join(WORK, _sub), os.path.join(_work_dst, _sub), ignore=_ignore)
+print("work/ staged for portable and installer builds")

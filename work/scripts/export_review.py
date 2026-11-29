@@ -24,7 +24,7 @@
 
 用法：
 ```bash
-python work/scripts/export_review.py --run 20261028-201043_RJ1058739_production
+python work/scripts/export_review.py --run 20261028-201043_RJ80000013_production
 python work/scripts/export_review.py --run <run_id> --track トラック1 --format tsv
 ```
 """

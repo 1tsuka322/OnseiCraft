@@ -10,7 +10,7 @@
 用法：
   python scripts/selfcheck.py --asr        # 首次 / 改了 01：全流程
   python scripts/selfcheck.py              # 常规：只跑 02-06
-  python scripts/selfcheck.py --rj RJ1331975   # 只看一部
+  python scripts/selfcheck.py --rj RJ80000085   # 只看一部
   python scripts/selfcheck.py --baseline   # 把本次结果存为基线
 
 指标（都能直接反映代码层/语料层问题）：
@@ -60,7 +60,9 @@ def sample_rjs():
 # ---------------------------------------------------------------- 价值追踪
 # 2026-11-07 用户要求：样品集要能**动态更新**，也能**限定某次只跑指定几个**。
 # 价值 = 这个样品每次自检能报出多少问题（报不出问题的样品跑它纯浪费 GPU）。
-VALUE_PATH = os.path.join(SAMPLES, "_meta", "value.json")
+from rootloc import sample_metadata  # noqa: E402
+
+VALUE_PATH = sample_metadata("value", local_only=True)
 
 
 def load_value():
@@ -79,7 +81,7 @@ def save_value(v):
 
 def sample_meta():
     """samples/_meta/samples.json → {rj: [条目, ...]}（同一 RJ 可能有多条轨）。"""
-    p = os.path.join(SAMPLES, "_meta", "samples.json")
+    p = sample_metadata("samples")
     out = {}
     if os.path.isfile(p):
         for it in json.load(io.open(p, encoding="utf-8")):
@@ -240,7 +242,7 @@ def metrics(rid):
         out["by_tag"] = "检查失败：%s" % str(e)[:30]
 
     # ASR 时间空洞（2026-11-08 新增）
-    # RJ1458584 实测：v2 在 247.1→277.1 有 **30 秒空白**，而原文那段是角色
+    # RJ80000076 实测：v2 在 247.1→277.1 有 **30 秒空白**，而原文那段是角色
     # 在念 `A B C D E F G H`（数罩杯等级）—— v2 全丢，v3 完整保留。
     # 「最大空洞」比「覆盖率」更能反映漏听：覆盖率会被「大段吞静音」掩盖
     # （v2 覆盖率 73% 反而高于 v3 的 66%，但 v2 漏了 30 秒内容）。
@@ -318,7 +320,7 @@ def _require_deps():
     except Exception:
         msg = ["", "[selfcheck] 缺 jieba，拒绝运行。",
                "  缺 jieba 时 lexical_audit 的 content_drop 会 100% 假阳性。",
-               "  请用：C:/Users/zyk/.workbuddy/binaries/python/envs/default/Scripts/python.exe", ""]
+               "  请用已安装 jieba 的解释器，或运行 python -m pip install jieba。", ""]
         sys.stderr.write(chr(10).join(msg) + chr(10))
         raise SystemExit(2)
 
@@ -382,7 +384,7 @@ def main():
     print("\n合计 %d 行；可交付 %d / %d"
           % (tot, sum(1 for m in results if m.get("deliver_ok")), len(results)))
     print("「空洞s」= ASR 相邻段最大间隔；≥15s 标 ! —— 原文可能有整段被漏听"
-          "（2026-11-08 RJ1458584：v2 有 30s 空洞，丢掉了 A~H 十四个罩杯字母）")
+          "（2026-11-08 RJ80000076：v2 有 30s 空洞，丢掉了 A~H 十四个罩杯字母）")
 
     # `[by:]` 标签撒谎单独报（不占表宽，但绝不能被忽略）
     bad_by = [m for m in results if m.get("by_ok") is False]
@@ -454,7 +456,7 @@ def main():
                                         len(results)))
     L.append("")
     L.append("> **空洞s** = ASR 相邻段最大间隔，≥15s 标 `!`。原文可能有整段被漏听——"
-             "2026-11-08 实测 RJ1458584 的 v2 有 30s 空洞，丢掉了 A~H 十四个罩杯字母。")
+             "2026-11-08 实测 RJ80000076 的 v2 有 30s 空洞，丢掉了 A~H 十四个罩杯字母。")
     bad_by = [m for m in results if m.get("by_ok") is False]
     L.append("")
     if bad_by:

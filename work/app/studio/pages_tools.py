@@ -4,105 +4,303 @@ import os
 import threading
 import time
 
-from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox,
+from PySide6.QtCore import QPointF, QRectF, Qt, QThread, Signal, QVariantAnimation
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
                                QDialog, QTextBrowser,
                                QFileDialog, QFrame,
-                               QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
+                               QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar,
-                               QPushButton, QScrollArea, QTableWidget, QTableWidgetItem,
+                               QPushButton, QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
 from . import feedback, models, project as proj, runner as R, settings, store, theme, update
-from .widgets import CardButton, hline, open_path
+from .widgets import DropZone, IconBadge, hline, open_path
 from .pages_wizard import Page
+from .pages_daily import DailySettings
+
+
+class _HomeDropStage(DropZone):
+    """Audio intake with separate file and directory actions."""
+
+    def __init__(self, parent=None):
+        self.prompt = "拖入日语音频或整个文件夹"
+        formats = " / ".join(ext[1:] for ext in settings.AUDIO_EXTS)
+        super().__init__(self.prompt, "支持 " + formats, mode="audio", parent=parent)
+        self.setObjectName("HomeDropStage")
+        self.unsetCursor()
+        self.setMinimumHeight(280)
+        layout = self.layout()
+        layout.setContentsMargins(28, 24, 28, 24)
+        layout.setSpacing(10)
+        layout.setAlignment(self.icon, Qt.AlignHCenter)
+        self.icon.setFixedSize(62, 62)
+        self.t1.setObjectName("HomeDropTitle")
+        self.mascot = QPixmap()
+        for path in (os.path.join(os.path.dirname(__file__), "assets", "mascot.png"),
+                     os.path.join(settings.ROOT, "app", "mascot.png")):
+            picture = QPixmap(path)
+            if not picture.isNull():
+                self.mascot = picture.scaled(118, 118, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                break
+        self.glow = QVariantAnimation(self)
+        self.glow.setStartValue(0.0)
+        self.glow.setEndValue(1.0)
+        self.glow.setDuration(155)
+        self.glow.valueChanged.connect(lambda _: self.update())
+
+        actions = QHBoxLayout()
+        actions.addStretch()
+        for name, action, style in (("选择音频文件", self._choose_files, "HomePrimary"),
+                                    ("选择文件夹", self._choose_folder, "HomeSecondary")):
+            button = QPushButton(name)
+            button.setObjectName(style)
+            button.setCursor(Qt.PointingHandCursor)
+            button.clicked.connect(action)
+            actions.addWidget(button)
+        actions.addStretch()
+        layout.addSpacing(5)
+        layout.addLayout(actions)
+
+        steps = (
+            ("01 识别", "识别日语语音并生成时间戳。"),
+            ("02 纠错", "用错字表和规则纠正识别结果。"),
+            ("03 翻译", "将日语转换为中文字幕。"),
+            ("04 术语统一", "统一术语和译名的写法。"),
+            ("05 质量门禁", "校验字幕格式、完整性和一致性。"),
+        )
+        pipe = QHBoxLayout()
+        pipe.setSpacing(10)
+        pipe.addStretch()
+        for index, (name, hint) in enumerate(steps):
+            if index:
+                connector = QFrame()
+                connector.setObjectName("HomeStepLine")
+                connector.setFixedSize(14, 1)
+                pipe.addWidget(connector, 0, Qt.AlignVCenter)
+            step = QLabel(name)
+            step.setObjectName("HomeStep")
+            step.setToolTip(hint)
+            pipe.addWidget(step)
+        pipe.addStretch()
+        layout.addSpacing(8)
+        layout.addLayout(pipe)
+
+    def _choose_files(self):
+        patterns = " ".join("*" + suffix for suffix in settings.AUDIO_EXTS)
+        files, _ = QFileDialog.getOpenFileNames(self, "选择音频文件", "", f"音频 ({patterns})")
+        if files:
+            self.dropped.emit(files)
+
+    def _choose_folder(self):
+        folder = QFileDialog.getExistingDirectory(self, "选择音频文件夹")
+        if folder:
+            self.dropped.emit([folder])
+
+    def mousePressEvent(self, event):
+        # Keep empty space and the workflow preview passive.
+        event.ignore()
+
+    @staticmethod
+    def _audio_paths(event):
+        paths = [url.toLocalFile() for url in event.mimeData().urls() if url.isLocalFile()]
+        return [path for path in paths if os.path.isdir(path) or path.lower().endswith(settings.AUDIO_EXTS)]
+
+    def dragEnterEvent(self, event):
+        if self._audio_paths(event):
+            event.acceptProposedAction()
+            self._set_drag(True)
+        else:
+            event.ignore()
+
+    def dropEvent(self, event):
+        self._set_drag(False)
+        paths = self._audio_paths(event)
+        if paths:
+            event.acceptProposedAction()
+            self.dropped.emit(paths)
+        else:
+            event.ignore()
+
+    def _set_drag(self, on):
+        if (self.property("drag") == "true") == on:
+            return
+        super()._set_drag(on)
+        self.t1.setText("松开即可导入素材" if on else self.prompt)
+        self.glow.setDirection(QVariantAnimation.Forward if on else QVariantAnimation.Backward)
+        self.glow.start()
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.Antialiasing)
+            w, h = self.width(), self.height()
+            if self.glow.currentValue():
+                shine = QLinearGradient(0, 0, w, h)
+                a = self.glow.currentValue()
+                shine.setColorAt(0, QColor(224, 242, 254, round(104 * a)))
+                shine.setColorAt(1, QColor(252, 231, 243, round(95 * a)))
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(shine)
+                painter.drawRoundedRect(QRectF(self.rect()).adjusted(2, 2, -2, -2), 18, 18)
+            painter.setPen(QPen(QColor(14, 165, 233, 44), 2.0, Qt.SolidLine, Qt.RoundCap))
+            for i, height in enumerate((6, 14, 24, 16, 34, 22, 14, 22, 11, 6)):
+                x = 34 + i * 9
+                painter.drawLine(QPointF(x, h - 49 - height / 2), QPointF(x, h - 49 + height / 2))
+            if not self.mascot.isNull():
+                painter.setOpacity(0.25)
+                painter.drawPixmap(w - self.mascot.width() - 28, h - self.mascot.height() - 24, self.mascot)
+                return
+            cx, cy = w - 64, h - 53
+            painter.setBrush(Qt.NoBrush)
+            painter.setPen(QPen(QColor(236, 72, 153, 61), 2.0, Qt.SolidLine, Qt.RoundCap))
+            painter.drawArc(QRectF(cx - 24, cy - 24, 48, 48), 0, 180 * 16)
+            painter.drawRoundedRect(QRectF(cx - 27, cy - 1, 9, 18), 4, 4)
+            painter.drawRoundedRect(QRectF(cx + 18, cy - 1, 9, 18), 4, 4)
+
+
+class _HomeTool(QPushButton):
+    def __init__(self, icon, title, detail, tag):
+        super().__init__()
+        self.setObjectName("HomeTool")
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAccessibleName(title)
+        self.setAccessibleDescription(detail)
+        self.setMinimumHeight(72)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(14, 10, 14, 10)
+        lay.setSpacing(11)
+        col = QVBoxLayout()
+        col.setSpacing(2)
+        top = QHBoxLayout()
+        top.setSpacing(8)
+        heading = QLabel(title)
+        heading.setObjectName("HomeToolTitle")
+        stamp = QLabel(tag)
+        stamp.setObjectName("HomeToolTag")
+        top.addWidget(heading)
+        top.addWidget(stamp)
+        top.addStretch()
+        col.addLayout(top)
+        desc = QLabel(detail)
+        desc.setObjectName("Muted")
+        col.addWidget(desc)
+        badge = IconBadge(icon, 36)
+        arrow = QLabel("›")
+        arrow.setObjectName("HomeToolArrow")
+        lay.addWidget(badge)
+        lay.addLayout(col, 1)
+        lay.addWidget(arrow)
+        for child in (heading, stamp, desc, badge, arrow):
+            child.setAttribute(Qt.WA_TransparentForMouseEvents)
+
+
+class _OutputPath(QLabel):
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("Muted")
+        self.setTextFormat(Qt.PlainText)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.path = ""
+
+    def set_path(self, path):
+        self.path = path
+        self.setToolTip(path)
+        self.setAccessibleName("输出目录 " + path)
+        self._fit()
+
+    def _fit(self):
+        self.setText(self.fontMetrics().elidedText("输出目录  " + self.path, Qt.ElideMiddle, self.width()))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit()
 
 
 # ---------------------------------------------------------------- 首页
 class HomePage(Page):
-    open_audio = Signal()
+    dropped_audio = Signal(list)
     open_feedback = Signal()
     open_store = Signal()
     open_settings = Signal()
 
     def __init__(self, parent=None):
-        super(HomePage, self).__init__("", "", parent)
-        self.lay.setContentsMargins(36, 34, 36, 28)
-        t = QLabel("OnseiCraft")
-        t.setObjectName("H1")
-        self.lay.addWidget(t)
-        s = QLabel("把日语音声做成中文 LRC 字幕 —— 识别、纠错、翻译、术语统一、质量门禁，一条流水线跑完。")
-        s.setObjectName("Muted")
-        s.setWordWrap(True)
-        self.lay.addWidget(s)
-        self.lay.addSpacing(10)
+        super().__init__("", "", parent)
+        self.lay.setContentsMargins(32, 22, 32, 22)
+        self.lay.setSpacing(13)
 
-        grid = QHBoxLayout()
-        grid.setSpacing(16)
-        c1 = CardButton("audio", "音频文件", "拖入音频文件或整个文件夹，开始制作字幕")
-        c2 = CardButton("mail", "反馈日志", "挑出不满意的轨道，导出意见 + ASR 原文 + 修后原文")
-        c3 = CardButton("stack", "ASR 暂存管理", "查看、删除已暂存的识别原文")
-        for c in (c1, c2, c3):
-            c.setMinimumHeight(190)
-            grid.addWidget(c)
-        self.lay.addLayout(grid)
-        c1.clicked.connect(self.open_audio)
-        c2.clicked.connect(self.open_feedback)
-        c3.clicked.connect(self.open_store)
+        hero = QVBoxLayout()
+        hero.setSpacing(4)
+        title_row = QHBoxLayout()
+        title_row.setSpacing(12)
+        title = QLabel("OnseiCraft")
+        title.setObjectName("H1")
+        title_row.addWidget(title)
+        badge = QLabel("DOUJIN AUDIO STUDIO")
+        badge.setObjectName("StudioBadge")
+        title_row.addWidget(badge, 0, Qt.AlignVCenter)
+        title_row.addStretch()
+        hero.addLayout(title_row)
+        subtitle = QLabel("把日语音频制作成可直接使用的中文 LRC 字幕。")
+        subtitle.setObjectName("Muted")
+        hero.addWidget(subtitle)
+        self.lay.addLayout(hero)
 
-        self.lay.addStretch(1)
+        self.stage = _HomeDropStage()
+        self.stage.dropped.connect(self.dropped_audio)
+        self.add(self.stage, 1)
 
-        self.lay.addSpacing(8)
-        self.env_card = QFrame()
-        self.env_card.setObjectName("CardFlat")
-        el = QVBoxLayout(self.env_card)
-        el.setContentsMargins(18, 14, 18, 14)
-        el.setSpacing(6)
-        self.env_title = QLabel("运行环境")
-        self.env_title.setStyleSheet("font-weight:600;")
-        el.addWidget(self.env_title)
-        self.env_body = QLabel("")
-        self.env_body.setObjectName("Muted")
-        self.env_body.setWordWrap(True)
-        el.addWidget(self.env_body)
-        row = QHBoxLayout()
-        self.btn_models = QPushButton("下载缺失的模型")
-        self.btn_models.setObjectName("Primary")
+        tools = QHBoxLayout()
+        tools.setSpacing(13)
+        for icon, title, detail, tag, action in (
+            ("mail", "反馈日志", "导出校正意见与识别原文", "01 · 校正ログ", self.open_feedback),
+            ("stack", "ASR 暂存管理", "查看或清理识别原文缓存", "02 · キャッシュ", self.open_store),
+        ):
+            tool = _HomeTool(icon, title, detail, tag)
+            tool.clicked.connect(action)
+            tools.addWidget(tool, 1)
+        self.lay.addLayout(tools)
+
+        hud = QFrame()
+        hud.setObjectName("CardFlat")
+        status = QHBoxLayout(hud)
+        status.setContentsMargins(14, 7, 10, 7)
+        status.setSpacing(10)
+        self.env_dot = QLabel("●")
+        self.env_dot.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.env_status = QLabel()
+        self.env_status.setObjectName("HomeStatus")
+        self.output = _OutputPath()
+        status.addWidget(self.env_dot)
+        status.addWidget(self.env_status)
+        status.addSpacing(5)
+        status.addWidget(self.output, 1)
+        self.btn_models = QPushButton("下载 / 配置模型")
+        self.btn_models.setObjectName("HomeSecondary")
         self.btn_models.clicked.connect(self.open_settings)
-        self.btn_models.hide()
-        row.addWidget(self.btn_models)
-        self.btn_settings = QPushButton("设置")
-        self.btn_settings.clicked.connect(self.open_settings)
-        row.addWidget(self.btn_settings)
+        status.addWidget(self.btn_models)
         self.btn_out = QPushButton("打开输出目录")
+        self.btn_out.setObjectName("HomeSecondary")
         self.btn_out.clicked.connect(lambda: open_path(settings.load_app()["prod_dir"]))
-        row.addWidget(self.btn_out)
-        row.addStretch(1)
-        el.addLayout(row)
-        self.add(self.env_card)
+        status.addWidget(self.btn_out)
+        for button in (self.btn_models, self.btn_out):
+            button.setCursor(Qt.PointingHandCursor)
+        self.add(hud)
         self.refresh()
 
     def refresh(self):
-        cfg = settings.load_app()
         dev, compute = R.detect_device()
-        miss = settings.missing_models()
-        lines = []
-        lines.append("计算设备：%s（%s）%s" % (
-            "GPU / CUDA" if dev == "cuda" else "CPU",
-            compute,
-            "" if dev == "cuda" else "  ⚠️ 未检测到 CUDA，识别会非常慢"))
-        lines.append("输出目录：%s" % cfg["prod_dir"])
-        if miss:
-            lines.append("缺少 %d 个模型，点「下载缺失的模型」自动装好（约 %.1fGB）：%s"
-                         % (len(miss), sum(it["approx"] for it in models.ITEMS),
-                            "、".join(m[1].split("（")[0] for m in miss)))
-            self.env_title.setStyleSheet("font-weight:600;color:%s;" % theme.WARN)
-            self.btn_models.show()
-        else:
-            lines.append("模型：全部就绪")
-            self.env_title.setStyleSheet("font-weight:600;color:%s;" % theme.OK)
-            self.btn_models.hide()
-        self.env_body.setText("\n".join(lines))
+        missing = settings.missing_models()
+        device = f"{'CUDA' if dev == 'cuda' else 'CPU'} ({compute})"
+        text = f"需配置 · {device} · 缺少 {len(missing)} 个模型" if missing else f"就绪 · {device} · 模型齐全"
+        self.env_status.setText(text)
+        self.env_status.setToolTip("、".join(entry[1] for entry in missing))
+        self.env_dot.setStyleSheet("color: " + (theme.WARN if missing else "#059669"))
+        self.env_status.setStyleSheet("color: #92400E;" if missing else "")
+        self.btn_models.setVisible(bool(missing))
+        self.output.set_path(settings.load_app()["prod_dir"])
+
 
 
 # ---------------------------------------------------------------- 反馈日志
@@ -118,28 +316,36 @@ class _FeedbackEntry(QWidget):
         super(_FeedbackEntry, self).__init__(parent)
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(6)
+        row.setSpacing(8)
+        time_label = QLabel("时间")
+        time_label.setFixedHeight(34)
+        time_label.setAlignment(Qt.AlignVCenter)
         self.ts = QLineEdit()
         self.ts.setPlaceholderText("00:34.1")
         self.ts.setFixedWidth(88)
         self.ts.setToolTip("这一条对应的时间点；可写 00:34.1 或 34.1")
-        self.kind = QComboBox()
+        self.kind = theme.LightComboBox()
         self.kind.addItems(FEEDBACK_KINDS)
-        self.kind.setFixedWidth(100)
+        self.kind.setFixedWidth(128)
         self.kind.setToolTip("问题类型：导出时按类聚合")
         self.text = QPlainTextEdit()
         self.text.setPlaceholderText("这一行哪里不对？（可以写多行）")
-        self.text.setMinimumHeight(56)
+        self.text.setObjectName("FeedbackComment")
+        theme.daily_palette(self.ts)
+        theme.daily_palette(self.text)
+        self.text.setMinimumHeight(62)
         self.text.setMaximumHeight(96)
-        btn = QPushButton("－")
-        btn.setFixedWidth(30)
+        btn = QPushButton("×")
+        btn.setObjectName("FeedbackRemove")
+        btn.setFixedWidth(34)
+        btn.setAccessibleName("删除这条意见")
+        btn.setCursor(Qt.PointingHandCursor)
         btn.setToolTip("删除这条意见")
         btn.clicked.connect(lambda: self.removed.emit(self))
-        row.addWidget(QLabel("时间"))
-        row.addWidget(self.ts)
-        row.addWidget(self.kind)
-        row.addWidget(self.text, 1)
-        row.addWidget(btn)
+        for widget in (time_label, self.ts, self.kind, self.text, btn):
+            if widget is not self.text:
+                widget.setFixedHeight(34)
+            row.addWidget(widget, int(widget is self.text), Qt.AlignTop)
 
     def value(self):
         return {
@@ -149,39 +355,57 @@ class _FeedbackEntry(QWidget):
         }
 
 
-class _TrackCard(QGroupBox):
+class _TrackCard(QFrame):
     """一条轨道：勾选标题 + 若干条意见 + 「＋ 添加」。"""
 
     def __init__(self, name, parent=None):
         super(_TrackCard, self).__init__(parent)
+        self.setObjectName("FeedbackTrackCard")
         self.track_name = name
-        self.setCheckable(True)
-        self.setChecked(False)
-        self.setTitle(name)
-        self.setToolTip(name)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(10, 8, 10, 8)
-        lay.setSpacing(6)
+        lay.setContentsMargins(16, 12, 16, 12)
+        lay.setSpacing(10)
+        self.check = QCheckBox(name.replace("&", "&&"))
+        self.check.setObjectName("FeedbackTrackCheck")
+        self.check.setAccessibleName(name)
+        self.check.setToolTip(name)
+        self.check.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        lay.addWidget(self.check)
+        divider = QFrame()
+        divider.setObjectName("FeedbackDivider")
+        divider.setFixedHeight(1)
+        lay.addWidget(divider)
+
+        self.editor = QWidget()
+        self.editor.setObjectName("FeedbackTrackBody")
+        editor_layout = QVBoxLayout(self.editor)
+        editor_layout.setContentsMargins(0, 0, 0, 0)
+        editor_layout.setSpacing(8)
         self.rows = []
         self.box = QVBoxLayout()
-        self.box.setSpacing(6)
-        lay.addLayout(self.box)
-        bar = QHBoxLayout()
+        self.box.setSpacing(8)
+        editor_layout.addLayout(self.box)
         self.btn_add = QPushButton("＋ 添加一条意见")
-        self.btn_add.setFixedWidth(148)
+        self.btn_add.setCursor(Qt.PointingHandCursor)
         self.btn_add.clicked.connect(self.add_row)
-        bar.addWidget(self.btn_add)
-        bar.addStretch(1)
-        lay.addLayout(bar)
-        self.toggled.connect(self._sync)
+        editor_layout.addWidget(self.btn_add, 0, Qt.AlignLeft)
+        lay.addWidget(self.editor)
+        self.check.toggled.connect(self.editor.setEnabled)
+        self.editor.setEnabled(False)
         self.add_row()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        margins = self.layout().contentsMargins()
+        width = self.width() - margins.left() - margins.right() - 28
+        label = self.check.fontMetrics().elidedText(self.track_name, Qt.ElideMiddle, max(0, width))
+        self.check.setText(label.replace("&", "&&"))
 
     def add_row(self):
         r = _FeedbackEntry()
         r.removed.connect(self._drop_row)
         self.rows.append(r)
         self.box.addWidget(r)
-        self._sync()
 
     def _drop_row(self, r):
         # 至少留一条空行，避免整卡变成空白
@@ -194,15 +418,9 @@ class _TrackCard(QGroupBox):
         r.setParent(None)
         r.deleteLater()
 
-    def _sync(self):
-        on = self.isChecked()
-        for r in self.rows:
-            r.setEnabled(on)
-        self.btn_add.setEnabled(on)
-
     def values(self):
         """勾选了才收；既没时间点也没说明的空条目跳过。"""
-        if not self.isChecked():
+        if not self.check.isChecked():
             return []
         out = []
         for r in self.rows:
@@ -214,18 +432,27 @@ class _TrackCard(QGroupBox):
         return out
 
 
-class FeedbackPage(Page):
+class FeedbackPage(QWidget):
     def __init__(self, parent=None):
-        super(FeedbackPage, self).__init__(
-            "反馈日志",
+        super().__init__(parent)
+        self.lay = QVBoxLayout(self)
+        self.lay.setContentsMargins(36, 28, 36, 28)
+        self.lay.setSpacing(12)
+        heading = QLabel("反馈日志")
+        heading.setObjectName("H1")
+        self.lay.addWidget(heading)
+        intro = QLabel(
             "勾选有问题的轨道，一条意见填一个时间点；同一条轨可以点「＋」加多条。"
-            "导出文件会带上你的意见、问题类型、ASR 识别原文、修后原文和当前字幕。", parent)
+            "导出文件会带上你的意见、问题类型、ASR 识别原文、修后原文和当前字幕。")
+        intro.setWordWrap(True)
+        intro.setObjectName("Muted")
+        self.lay.addWidget(intro)
         self.entries = []
         self.cards = []
 
         top = QHBoxLayout()
         top.addWidget(QLabel("选择作品"))
-        self.combo = QComboBox()
+        self.combo = theme.LightComboBox()
         self.combo.setMinimumWidth(420)
         self.combo.currentIndexChanged.connect(self._load_tracks)
         top.addWidget(self.combo)
@@ -237,7 +464,7 @@ class FeedbackPage(Page):
 
         self.empty = QLabel("还没有暂存的 ASR 原文。先跑一部作品，并在完成页选「保留 ASR 原文」。")
         self.empty.setObjectName("Muted")
-        self.add(self.empty)
+        self.lay.addWidget(self.empty)
 
         # 轨道卡片放进滚动区：6 轨 × 每轨若干条意见，窗口再高也放得下
         self.scroll = QScrollArea()
@@ -245,11 +472,11 @@ class FeedbackPage(Page):
         self.scroll.setFrameShape(QFrame.NoFrame)
         self.host = QWidget()
         self.host_lay = QVBoxLayout(self.host)
-        self.host_lay.setContentsMargins(0, 0, 8, 0)
-        self.host_lay.setSpacing(8)
+        self.host_lay.setContentsMargins(0, 1, 8, 24)
+        self.host_lay.setSpacing(14)
         self.host_lay.addStretch(1)
         self.scroll.setWidget(self.host)
-        self.add(self.scroll, 1)
+        self.lay.addWidget(self.scroll, 1)
 
         opt = QHBoxLayout()
         self.full = QCheckBox("附带全轨原文（不勾选则只给标记时间点附近 ±60 秒）")
@@ -264,7 +491,7 @@ class FeedbackPage(Page):
 
         self.tip = QLabel("提示：时间点可以写 00:34.1 或 34.1；问题类型用来按类聚合。")
         self.tip.setObjectName("Muted")
-        self.add(self.tip)
+        self.lay.addWidget(self.tip)
         self.reload()
 
     # ---------------------------------------------------------------- 数据
@@ -471,7 +698,7 @@ class ModelDownloader(QThread):
                 path = models.download_hf(self.it, self.endpoint, on_prog, self.cancel)
             else:
                 dev, _ = R.detect_device()
-                path = models.download_llama(self.it, on_prog, self.cancel, cuda=(dev == "cuda"))
+                path = models.download_llama(self.it, self.endpoint, on_prog, self.cancel, cuda=(dev == "cuda"))
             models.apply_to_config(self.it, path)
             self.done.emit(True, path)
         except models.Cancelled:
@@ -527,7 +754,7 @@ class UpdateWorker(QThread):
     def run(self):
         if self.mode == "check":
             try:
-                self.checked.emit(update.check(), "")
+                self.checked.emit(update.check(self.info), "")
             except Exception as e:
                 self.checked.emit(None, str(e))
             return
@@ -546,19 +773,22 @@ class SettingsPage(Page):
     saved = Signal()
     def __init__(self, parent=None):
         super(SettingsPage, self).__init__(
-            "设置", "输出目录与模型。模型不在安装包里（约 8GB），"
-                    "点「下载」会自动放到安装目录下的 models\\ 并写好配置。", parent)
+            "设置", "选择字幕输出目录和本地模型。", parent)
         self.rows = {}
         self.states = {}
         self.downloader = None
         self.upd_worker = None
         self._update_info = None
+        self.source_rows = {}
+        app_cfg = settings.load_app()
+        margins = self.lay.contentsMargins()
+        self.lay.setContentsMargins(margins.left(), margins.top(), margins.right(), 56)
 
         # 输出目录
         self.add(self._section("输出"))
-        self.out = self._path_row("字幕输出目录", settings.load_app()["prod_dir"], dir=True)
+        self.out = self._path_row("字幕输出目录", app_cfg["prod_dir"], dir=True)
 
-        self.add(self._section("模型（可一键下载）"))
+        self.add(self._section("本地模型"))
         # 显示**实际生效**的 ASR 模型（不是配置字段）—— GPT R3 Q2：
         # 配置为空/过期时界面看不出实际用了什么，曾导致「界面 v3、实际 v2」跑了很久。
         try:
@@ -579,15 +809,10 @@ class SettingsPage(Page):
             self._path_row(label, settings.get_model(key),
                            dir=(kind == "dir"), key=key, hint=hint)
 
-        # 下载源 + 进度
-        src = QHBoxLayout()
-        src.addWidget(QLabel("下载源"))
-        self.src_combo = QComboBox()
-        self.src_combo.addItem("官方（huggingface.co）", "official")
-        self.src_combo.addItem("国内镜像（hf-mirror.com）", "mirror")
-        src.addWidget(self.src_combo)
-        src.addStretch(1)
-        self.lay.addLayout(src)
+        self.source_rows["model_source"] = self._endpoint_row(
+            "模型下载地址（选填）", app_cfg["model_source"], "https://models.example")
+        self.source_rows["runtime_source"] = self._endpoint_row(
+            "推理引擎发布接口（选填）", app_cfg["runtime_source"], "https://api.example.com/releases")
 
         self.pbar = QProgressBar()
         self.pbar.setRange(0, 100)
@@ -598,6 +823,9 @@ class SettingsPage(Page):
         self.pmsg.setObjectName("Muted")
         self.add(self.pmsg)
 
+        self.add(self._section("扩展 · 外部音声库（兼容 Kikoeru 协议）"))
+        self.daily = self.add(DailySettings())
+
         # ---- 关于 / 检查更新 ----
         self.add(self._section("关于"))
         ver_row = QHBoxLayout()
@@ -607,6 +835,8 @@ class SettingsPage(Page):
         ver_row.addWidget(self.btn_update)
         ver_row.addStretch(1)
         self.lay.addLayout(ver_row)
+        self.source_rows["update_source"] = self._endpoint_row(
+            "应用更新接口（选填）", app_cfg["update_source"], "https://api.example.com/releases/latest")
 
         self.upd_msg = QLabel("")
         self.upd_msg.setObjectName("Muted")
@@ -640,6 +870,10 @@ class SettingsPage(Page):
         self.lay.addLayout(bar)
         self.refresh_device()
 
+    def reveal_daily(self):
+        self.scroll.ensureWidgetVisible(self.daily, 24, 24)
+        self.daily.mode.setFocus(Qt.OtherFocusReason)
+
     def _section(self, text):
         w = QWidget()
         lay = QHBoxLayout(w)
@@ -661,13 +895,16 @@ class SettingsPage(Page):
         state = QLabel("")
         state.setFixedWidth(76)
         edit = QLineEdit(settings.get_model(it["key"]) or "")
-        edit.setPlaceholderText("未设置 —— 点右侧「下载」自动安装")
+        edit.setPlaceholderText("本地模型路径")
+        browse = QPushButton("浏览")
+        browse.clicked.connect(lambda: self._browse(edit, it["key"] != "model_sakura"))
         btn = QPushButton("下载")
         btn.setFixedWidth(88)
         btn.clicked.connect(lambda: self._start_download(it, edit, btn))
         lay.addWidget(lb)
         lay.addWidget(edit, 1)
         lay.addWidget(state)
+        lay.addWidget(browse)
         lay.addWidget(btn)
         self.lay.addWidget(w)
         self.rows[it["key"]] = edit
@@ -693,7 +930,15 @@ class SettingsPage(Page):
         if self.downloader and self.downloader.isRunning():
             QMessageBox.information(self, "正在下载", "上一个模型还没下完，等它结束。")
             return
-        endpoint = models.ENDPOINTS[self.src_combo.currentData()]
+        source = "model_source" if it["kind"] == "hf" else "runtime_source"
+        try:
+            endpoint = settings.optional_https_url(self.source_rows[source].text())
+            if not endpoint:
+                self.pmsg.setText("请先填写相应的下载地址，或浏览并选择本地模型文件。")
+                return
+        except ValueError as exc:
+            self.pmsg.setText(str(exc))
+            return
         res = QMessageBox.question(
             self, "下载模型",
             "将下载：%s\n约 %.1f GB\n保存到：%s\n\n下载源：%s\n\n"
@@ -727,6 +972,17 @@ class SettingsPage(Page):
         else:
             self.pmsg.setText("失败：%s" % msg)
             QMessageBox.warning(self, "下载失败", msg)
+
+    def _endpoint_row(self, label, value, placeholder):
+        row = QHBoxLayout()
+        row.addWidget(QLabel(label))
+        edit = QLineEdit(value)
+        edit.setObjectName("DailyFilterInput")
+        edit.setPlaceholderText(placeholder)
+        theme.daily_palette(edit)
+        row.addWidget(edit, 1)
+        self.lay.addLayout(row)
+        return edit
 
     def _path_row(self, label, value, dir=True, key=None, hint=""):
         w = QWidget()
@@ -765,10 +1021,18 @@ class SettingsPage(Page):
     def _check_update(self):
         if self.upd_worker and self.upd_worker.isRunning():
             return
+        try:
+            endpoint = settings.optional_https_url(self.source_rows["update_source"].text())
+        except ValueError as exc:
+            self.upd_msg.setText(str(exc))
+            return
+        if not endpoint:
+            self.upd_msg.setText("请先填写应用更新接口。")
+            return
         self.btn_update.setEnabled(False)
         self.upd_msg.setText("正在检查…")
         self.btn_install.hide()
-        self.upd_worker = UpdateWorker("check", parent=self)
+        self.upd_worker = UpdateWorker("check", endpoint, parent=self)
         self.upd_worker.checked.connect(self._on_checked)
         self.upd_worker.start()
 
@@ -840,6 +1104,17 @@ class SettingsPage(Page):
 
     def _save(self):
         cfg = settings.load_app()
+        for key, edit in self.source_rows.items():
+            try:
+                cfg[key] = settings.optional_https_url(edit.text())
+            except ValueError as exc:
+                self.scroll.ensureWidgetVisible(edit)
+                edit.setFocus()
+                QMessageBox.warning(self, "地址无效", str(exc))
+                return
+        if not self.daily.save():
+            self.reveal_daily()
+            return
         cfg["prod_dir"] = self.rows["_out"].text().strip() or cfg["prod_dir"]
         settings.save_app(cfg)
         os.makedirs(cfg["prod_dir"], exist_ok=True)

@@ -1,6 +1,7 @@
 # 核心依赖
 faster-whisper>=1.0.0      # ASR（含 ctranslate2 / av）
 numpy>=1.24
+Pillow>=9.2              # 桌面推荐封面后台模糊
 
 # 日语分词（02 改错的 filler 判定、术语成词性校验都要用）
 janome>=0.5.0

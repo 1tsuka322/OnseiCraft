@@ -2,22 +2,22 @@
 
 把**日语音频**做成**中文 LRC 字幕**的桌面软件 + 确定性流水线。
 
+OnseiCraft 默认在本地处理音频和字幕。它也可作为通用 Kikoeru 协议前端，外部音声库由用户在「设置 → 扩展 · 外部音声库」自行配置。本项目不内置、不提供第三方站点地址或音频资源。
+
 不是「调个模型翻译一遍」——是六阶段流水线 + 可追溯指纹 + 硬门禁：
 每一步的产物都能回溯到「用了哪份参数、哪份知识表、哪版代码」，改一行译文也必须留痕。
 
-> **本仓库只包含代码与文档。**
+> **版本库包含源码、文档、公开知识包、合成样例和回归样品元数据。**
 > 音频、成品字幕、平行语料、术语表、句级锁都不进版本库。
 
 ---
 
 ## 下载安装（Windows）
 
-到 [Releases](https://github.com/1tsuka322/OnseiCraft/releases/latest) 下载
-`OnseiCraft-x.y.z-Setup.exe`，双击安装即可。
+双击取得的 `OnseiCraft-x.y.z-Setup.exe` 安装，或按 [构建说明](work/app/BUILD.md) 从源码构建。
 
 - **可自选安装目录**，不需要管理员权限，装完桌面有快捷方式
-- 首次启动会提示缺模型 → 点「下载缺失的模型」，自动下载约 **8GB**
-  （Whisper large-v3 3.1GB + Sakura-7B 4.2GB + llama.cpp 0.7GB），支持断点续传、可切国内镜像
+- 首次启动在「设置」选择本地 Whisper、翻译模型和推理引擎。可选的下载和更新功能使用用户填写的地址。
 - 之后就是：**拖入音频或整个文件夹** → 选台本（可选）→ 等它跑完 → 字幕在输出目录
 - 卸载不会删模型和已生成的字幕
 
@@ -36,7 +36,7 @@ CPU 推理也能用（不装 CUDA 版 llama.cpp 即可），只是 1 小时音�
 
 ## 它长什么样
 
-首页三张卡片（音频文件 / 反馈日志 / ASR 暂存管理）→ 三步向导（音频 → 有无台本 → 生成）。
+首页的音频工作台可拖入素材，也可分别选择文件或文件夹，进入三步向导（音频 → 有无台本 → 生成）。工作台下方提供反馈日志与 ASR 暂存管理。
 生成时逐条显示六个阶段的状态、总进度和预计剩余时间。
 
 - **反馈日志**：勾出不满意的轨道，导出「你的意见 + ASR 识别原文 + 修后原文 + 当前字幕」，
@@ -45,33 +45,33 @@ CPU 推理也能用（不装 CUDA 版 llama.cpp 即可），只是 1 小时音�
 
 ---
 
-## 目录（三个文件夹 + 两个文件）
+## 目录
 
 ```
-kikoeru/
+OnseiCraft/
 ├── README.md             ← 本文件：仓库说明
-├── LICENSE               ← MIT（留在根目录，GitHub 只从这里识别许可证）
-├── ASMRmusic/            原始音频（不进库）
+├── LICENSE               ← MIT 许可证
+├── audio/                原始音频（不进库）
 │   └── RJxxxxxxx/…
-├── kikoerusubtitle/      交付成品 LRC（不进库）
+├── output/               交付成品 LRC（不进库）
 │   └── RJxxxxxxx/…
-└── work/                 全部工作文件（代码/文档/数据/运行产物/临时）
-    ├── README.md         ← **结构树 + 每个目录干什么 + 常用命令**
-    ├── app/              ★ OnseiCraft 桌面软件（界面 + 打包配置）
-    ├── pipeline/         管线软件（pipeline.py + pipeline_lib）
-    ├── scripts/          阶段脚本（ASR/翻译/润色/校验/修复）
-    ├── presets/          公开知识包（术语/错字/风格统计）
-    ├── docs/             公开文档（架构/用法/知识表/质量）
-    ├── examples/         合成样例（可直接被自己的检查器跑）
-    ├── data/             知识表/草稿/锁/覆盖层/模型（不进库）
-    ├── runs/             每次执行一个沙盒目录（不进库）
-    ├── knowledge/        知识表版本与提案（不进库）
-    ├── regset/           回归集与转接材料（不进库）
-    ├── internal/         内部台账（不进库）
-    └── tmp/              临时文件（不进库）
+├── models/               本机模型（按配置使用，不进库）
+├── onseicraft/           本机安装目录（可选，不进库）
+└── work/
+    ├── app/              桌面应用与 Windows 打包入口
+    ├── pipeline/         管线入口、配置、执行器和 run 看板
+    ├── scripts/          阶段脚本、质量检查和维护工具
+    ├── presets/          公开知识包
+    ├── docs/             架构、用法、模型和质量文档
+    ├── examples/         可直接运行检查器的合成样例
+    ├── samples/          标准回归样品的说明与元数据，媒体留在本地
+    ├── feedback/         问题台账，原始反馈留在本地
+    ├── data/ · runs/     运行时数据与各次执行记录（不进库）
+    ├── backups/          本机安装和用户数据备份（不进库）
+    └── tmp/builds/       每次构建的便携版、安装包与构建中间文件（不进库）
 ```
 
-**接手先看 [`work/README.md`](work/README.md)**，那里有完整结构树和每层的职责。
+**接手先看 [`work/README.md`](work/README.md)**。本地维护进度和待办记录在 `work/internal/docs/WORKBENCH.md`，完整目录与常用命令见工作目录说明。
 许可见 [`LICENSE`](LICENSE)（MIT），参与方式见 [`work/CONTRIBUTING.md`](work/CONTRIBUTING.md)。
 
 ## 它解决什么问题
@@ -95,7 +95,7 @@ kikoeru/
 03_translate 初译（SakuraLLM 7B，专为日中翻译微调；HY-MT / Qwen 是可回退的旧路线）
 04_polish    确定性后处理（默认 cleanup-only：标点/格式归一 + E1 人工锁，**不过 LLM**）
 05_term_lock 术语一致性锁定（确定性覆写，允许集校验）
-06_checks    十一项门禁：格式 / 空字幕 / 扫描 / 知识表自检 / 回归 / 覆盖层 / 截断 / 槽位 / 语义覆盖 / 锁落地 / 词汇层
+06_checks    质量门禁（见 pipeline.json 和管线的默认 profile）
 ```
 
 `work/runs/<run_id>/` 是**沙盒**，永不直接进生产；只有 `promote` 一条路能进成品目录，且自动备份。
@@ -122,17 +122,16 @@ python work/scripts/semantic_coverage.py --selftest
 # 错字表自检：有完整语料时 44/44；语料不全时自动降级为「结构断言」并 SKIP 数值断言
 python work/scripts/errata_audit.py --test
 
-# 一条命令验收全部「交付声明」（音频↔字幕 / 成品=run / 阶段指纹 / 门禁 / 语义覆盖 / 死路径）
-# 台账里的每个数字都应该能由它复现；任何一条不成立就退出码 1
+# 本机有音频、成品和 run 时，验收交付记录、阶段指纹及质量门禁
 python work/scripts/acceptance.py
 ```
 
-跑一部作品（需要你自己准备音频，放进 `ASMRmusic/<RJ号>/`）：
+跑一部作品（需要你自己准备音频，放进 `audio/<RJ号>/`）：
 
 ```bash
 P="python work/pipeline/pipeline.py"
 
-$P run     --project RJ0000001 --source ASMRmusic/RJ0000001   # 串六阶段
+$P run     --project RJ0000001 --source audio/RJ0000001   # 串六阶段
 $P status                                                     # 所有 run 一览（先看有哪些 run_id）
 $P check   --run <run_id>                                     # 只跑门禁
 $P promote --run <run_id>                                     # 进生产（门禁不过拒绝）
@@ -159,7 +158,7 @@ $P promote --run <run_id>                                     # 进生产（门�
 
 本仓库**不分发**音频、台本、成品字幕或语料。使用者需要自己准备：
 
-- 音频（`.mp3` / `.flac` / `.wav`），放在 `ASMRmusic/<RJ号>/`
+- 音频（`.mp3` / `.flac` / `.wav`），放在 `audio/<RJ号>/`
 - 可选：官方台本（PDF/txt），有台本时 ASR 只当时间锚点，精度显著更高
 - 可选：自己的风格库（不提供就用仓库里的 `work/presets/`）
 
@@ -171,6 +170,7 @@ $P promote --run <run_id>                                     # 进生产（门�
 | --- | --- |
 | **目录结构与每层职责** | [`work/README.md`](work/README.md) |
 | **桌面软件（安装 / 使用 / 打包 / 排错）** | [`work/app/README.md`](work/app/README.md) |
+| **Windows 构建与发版** | [`work/app/BUILD.md`](work/app/BUILD.md) |
 | **模型下载 / 放哪 / 怎么配（本地跑必读）** | [`work/docs/MODELS.md`](work/docs/MODELS.md) |
 | 整体架构与设计取舍 | [`work/docs/ARCHITECTURE.md`](work/docs/ARCHITECTURE.md) |
 | 管线用法、指纹、断点续跑、GPU 串行 | [`work/docs/PIPELINE.md`](work/docs/PIPELINE.md) |

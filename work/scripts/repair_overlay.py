@@ -37,7 +37,7 @@
 ## 用法
 
 ```bash
-PY="C:/Users/zyk/data/binaries/python/envs/default/Scripts/python.exe"
+PY="${KIKOERU_PYTHON:-python}"
 "$PY" scripts/repair_overlay.py --list RJ9000010        # 看该作品的覆盖层
 "$PY" scripts/repair_overlay.py --pending               # 全部待听条目（跨作品）
 "$PY" scripts/repair_overlay.py --check                 # 时间轴 + confirmed 锁校验

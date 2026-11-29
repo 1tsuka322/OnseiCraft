@@ -1,7 +1,7 @@
 # 模型准备（本地运行必读）
 
 > **本仓库不含任何模型权重。** 模型有 4~6GB 一个，且各自许可证不同，  
-> 不适合塞进 git。这里给出**下载地址 + 放哪 + 怎么配**。
+> 不适合塞进 git。这里说明所需的本地文件和配置方法。
 >
 > 一句话：把模型下载到任意目录，然后写一个 `work/pipeline/pipeline.local.json` 指过去，  
 > **不用改任何代码**。
@@ -29,17 +29,16 @@
 > 决定性个案：v2 把某作品里一段 30 秒的罩杯等级播报**整段吞成空白**，v3 完整保留。
 > 所以除非你明确要处理带台本的作品，**装 v3 就对了**。
 
-### 下载地址
+### 准备本地文件
 
-| 模型                       | 地址                                                                                              |
-| ------------------------ | ----------------------------------------------------------------------------------------------- |
-| llama.cpp                | <https://github.com/ggml-org/llama.cpp/releases> （下 `llama-*-bin-win-cuda-x64.zip`，解压即用）        |
-|  faster-whisper large-v3  | <https://huggingface.co/Systran/faster-whisper-large-v3> （或 `pip install faster-whisper` 首次自动下） |
-| Sakura-7B GGUF           | <https://github.com/Hengle/SakuraLLM> （模型列表里有 `sakura-7b-qwen2.5-v1.0-iq4xs.gguf`）              |
-| HY-MT1.5-7B GGUF         | <https://modelscope.cn/models/Tencent-Hunyuan/HY-MT1.5-7B-GGUF>                                 |
-| Qwen2.5-7B-Instruct GGUF | <https://modelscope.cn/models/Qwen/Qwen2.5-7B-Instruct-GGUF>                                    |
+| 组件 | 本地文件 |
+| --- | --- |
+| llama.cpp | 解压后含 `llama-server.exe`，按设备选择 CPU 或 CUDA 版本 |
+| faster-whisper large-v3 | 含 `model.bin` 和 `config.json` 的目录 |
+| Sakura-7B GGUF | `sakura-7b-qwen2.5-v1.0-iq4xs.gguf` |
+| HY-MT1.5-7B 和 Qwen2.5-7B | 旧路线所需的 GGUF 文件 |
 
-> 国内网络：HuggingFace 可换 `hf-mirror.com`；ModelScope 一般直连即可。
+在设置中可选填模型下载地址与推理引擎发布接口。语音识别使用已放置或已缓存的模型文件。
 
 ---
 

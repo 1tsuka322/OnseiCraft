@@ -11,6 +11,7 @@
 """
 import json
 import os
+from urllib.parse import urlsplit
 
 # 打包后 ROOT 由 main.py 通过 KIKOERU_ROOT 注入（exe 同级 work/）；
 # 开发模式按本文件位置反推：studio → app → work
@@ -22,7 +23,7 @@ APP_DIR = os.path.join(ROOT, "app")
 APP_CFG = os.path.join(APP_DIR, "app.json")
 LOCAL_CFG = os.path.join(ROOT, "pipeline", "pipeline.local.json")
 
-DEFAULT_PROD = os.path.join(BASE, "kikoerusubtitle")
+DEFAULT_PROD = os.path.join(BASE, "output")
 DEFAULT_IMPORT = os.path.join(ROOT, "data", "import")
 DEFAULT_CACHE = os.path.join(ROOT, "data", "asr_cache")
 DEFAULT_FEEDBACK = os.path.join(ROOT, "data", "feedback")
@@ -44,7 +45,25 @@ DEFAULTS = {
     # 02/04/05/06 的固定开销合计（秒），同样自适应
     "fixed_tail_sec": 54.0,
     "rate_samples": 0,
+    "model_source": "",
+    "runtime_source": "",
+    "update_source": "",
 }
+
+
+def optional_https_url(value):
+    value = value.strip()
+    if not value:
+        return ""
+    try:
+        parts = urlsplit(value)
+        parts.port
+        if (parts.scheme != "https" or not parts.hostname or parts.username is not None
+                or parts.fragment or any(ch.isspace() or ord(ch) < 32 or ch == "\\" for ch in value)):
+            raise ValueError
+    except ValueError:
+        raise ValueError("请输入有效的 HTTPS 地址。") from None
+    return value
 
 
 def _read_json(path, default=None):
@@ -79,6 +98,7 @@ def apply_env(cfg=None):
     cfg = cfg or load_app()
     os.environ["KIKOERU_PROD"] = cfg["prod_dir"]
     os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+    os.environ.setdefault("HF_HUB_OFFLINE", "1")
     os.makedirs(cfg["prod_dir"], exist_ok=True)
     for d in (cfg["import_dir"], cfg["asr_cache_dir"], cfg["feedback_dir"]):
         os.makedirs(d, exist_ok=True)

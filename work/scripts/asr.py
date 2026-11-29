@@ -6,7 +6,7 @@ kikoeru ASR：把音频识别为日文，产出含词级时间戳的 JSON。
   python asr.py <音频目录> <输出目录> [扩展名|auto] [--recursive] [--device cuda] [--compute float16]
 
 例：
-  python asr.py "$KIKOERU_ROOT/RJ1401520/xxx/02_mp3" "./asr_out" mp3
+  python asr.py "$KIKOERU_ROOT/RJ80000078/xxx/02_mp3" "./asr_out" mp3
   python asr.py "$KIKOERU_ROOT/RJ9000005/wav" "./asr_out" wav --recursive
 
 输出：<输出目录>\<音频文件名>.json
@@ -40,20 +40,20 @@ def resolve_asr_model(explicit=None):
     """解析 ASR 模型：返回 (值, 来源)。值可以是**本地目录**或 faster-whisper 的**规格名**。
 
     优先级：`--model` → FW_MODEL → KIKOERU_ASR_MODEL → pipeline.json → pipeline.local.json
-            → `<root>/models/faster-whisper-large-v3` → 规格名 "large-v3"（让 faster-whisper 自己下）。
+            → `<root>/models/faster-whisper-large-v3` → 已缓存的模型规格名。
 
     ⚠️ **2026-11-08 起默认是 large-v3**（不是 v2）。11-06 曾因「带官方台本」的两条轨实测
     改到 v2（表記 CER 17.4% vs 22.5%），但**生产 17 部全部无台本**，在 5 个无台本样品上
-    v3 **4 胜 1 平 0 负**，且快 2.4~6 倍。决定性个案 RJ1458584：v2 把念罩杯等级的 30 秒整段
+    v3 **4 胜 1 平 0 负**，且快 2.4~6 倍。决定性个案 RJ80000076：v2 把念罩杯等级的 30 秒整段
     吞成空白，v3 全保留。详见 `internal/docs/experiments/ASR_V2V3_SAMPLES_20261108.md`。
 
     ⚠️ 这个常量是**最后兜底**：配置、环境变量全都没有时才会用到。
     安装版的 `pipeline.local.json` 曾经还写死 `large-v2`（2026-11-10 修）。
 
     ⚠️ 2026-11-01 用户报错（OnseiCraft 0.1.3）：这里原来是
-    `os.environ.get("FW_MODEL", r"D:\\fasterwhisperGUI-0.8.5.sfx\\models\\...")`——
+    `os.environ.get("FW_MODEL", r"<model-directory>\\models\\...")`——
     **开发机的绝对路径当默认值**，换台机器就指向不存在的目录，faster-whisper 抛
-    `ValueError: Invalid model size 'D:\\fasterwhisperGUI-...'`。
+    `ValueError: Invalid model size '<model-directory>'`。
     更糟的是它**绕过了配置**：界面里 asr_model 明明填对了（诊断报告显示 OK），
     实际用的还是那个写死的路径 —— 又一次「声明 ≠ 实际」。
     现在只认配置与环境变量，并且把「值从哪来」一起返回，好写进日志。
@@ -87,7 +87,7 @@ def resolve_asr_model(explicit=None):
 
     if cands:
         return cands[0][1], cands[0][0]
-    return ASR_MODEL_DIRNAME, "内置规格名（faster-whisper 自行下载）"
+    return ASR_MODEL_DIRNAME, "本地模型缓存"
 
 
 def _looks_like_path(s):
@@ -174,7 +174,7 @@ def _ns_kw():
 def _transcribe_with_fallback(model, audio, vad=False):
     """整轨/分块识别，带降级重试。返回 (segments_list, info, fallback_tag)。
 
-    ⚠️ 2026-11-07 实测（RJ1667609 巫女轨，faster-whisper 1.2.1）：
+    ⚠️ 2026-11-07 实测（RJ80000016 巫女轨，faster-whisper 1.2.1）：
       `condition_on_previous_text=False` + `word_timestamps=True` + `beam_size=5`
       **三者同时满足**时，某类音频会抛
         IndexError: boolean index did not match indexed array along axis 0
@@ -355,7 +355,7 @@ def is_ts_hallucination(s, freetalk=False):
 
 
 def collect(src, ext, recursive):
-    # 目录名里常带 []（如 "[RJ432405]作品名"），glob 会把 [] 当字符类导致匹配为空，
+    # 目录名里常带 []（如 "[RJ80000035]作品名"），glob 会把 [] 当字符类导致匹配为空，
     # 必须用 glob.escape 转义路径部分（只转义目录，通配符部分保持原样）。
     base = glob.escape(src)
     files = []
@@ -389,7 +389,7 @@ def transcribe_chunked(model, path, chunk=CHUNK_SEC, ov=CHUNK_OV, name="", facto
                        holder=None):
     r"""分块独立识别，再合并。**默认不使用**，保留仅作对照实验用。
 
-    曾经以为分块更好（覆盖率 66% -> 75%），但用 RJ1267421 的人工字幕做标准答案
+    曾经以为分块更好（覆盖率 66% -> 75%），但用 RJ80000079 的人工字幕做标准答案
     评测后证明相反：整轨召回率 95.3%，60 秒块 91.5%，30 秒块 88.9%，块越小越差。
     覆盖率是个误导性指标——分块会让喘息区的段时间戳膨胀，覆盖率虚高但真召回更低。
     用 --chunked 才会走到这里。
@@ -407,7 +407,7 @@ def transcribe_chunked(model, path, chunk=CHUNK_SEC, ov=CHUNK_OV, name="", facto
             # 每块重建识别器：长轨（>RELOAD_SEC）下防止解码状态腐坏导致后半段停输出。
             # ⚠️⚠️ 2026-10-28 R154 修：原来 `model = None` 只清掉**本函数的局部引用**，
             #    调用方那个 `model` 还活着 → 旧模型根本没释放 → 每块再建一个，
-            #    VRAM 逐块累积。实测 RJ1623028（21 分钟轨 → 2 块）：显存打到 7859/8192，
+            #    VRAM 逐块累积。实测 RJ80000010（21 分钟轨 → 2 块）：显存打到 7859/8192，
             #    GPU 100% 但 45 分钟跑不完一块（模型被挤到反复换入换出）。
             #    改成用 holder 传递引用，重建时把旧对象彻底丢掉。
             try:
@@ -553,7 +553,7 @@ def main():
                  if _looks_like_path(MODEL) else MODEL)
     print("加载模型 %s（来源 %s）(%s / %s) ..."
           % (MODEL_TAG, MODEL_SRC, a.device, a.compute), flush=True)
-    model = WhisperModel(MODEL, device=a.device, compute_type=a.compute)
+    model = WhisperModel(MODEL, device=a.device, compute_type=a.compute, local_files_only=True)
     print("就绪，共 %d 个文件\n" % len(files), flush=True)
 
     t_all = time.time()
@@ -619,7 +619,8 @@ def main():
                                  "text": txt, "words": words, **conf})
                 dur = float(info.duration)
             else:
-                _mk = (lambda: WhisperModel(MODEL, device=a.device, compute_type=a.compute)) \
+                _mk = (lambda: WhisperModel(MODEL, device=a.device, compute_type=a.compute,
+                                            local_files_only=True)) \
                     if _long else None
                 _holder = [model]
                 data, dur = transcribe_chunked(

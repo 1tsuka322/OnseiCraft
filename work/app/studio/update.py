@@ -6,7 +6,7 @@
 而模型、`pipeline.local.json`、`work/data`、`work/runs`、成品目录都不在包里——
 所以「一键更新」= 重新跑一遍安装包，配置和模型原地保留。
 
-流程：查 GitHub Release → 下载到临时目录 → `/SILENT` 启动安装包
+流程：查询用户提供的发布接口 → 下载到临时目录 → `/SILENT` 启动安装包
 （`/CLOSEAPPLICATIONS` 让它自己关掉本程序）→ 装完自动启动新版。
 """
 import os
@@ -16,9 +16,7 @@ import sys
 import tempfile
 
 from . import __version__
-
-REPO = "1tsuka322/OnseiCraft"
-API = "https://api.github.com/repos/%s/releases/latest" % REPO
+from .settings import optional_https_url
 
 
 def _ver(s):
@@ -27,16 +25,18 @@ def _ver(s):
     return tuple(int(x) for x in parts[:3]) if parts else (0,)
 
 
-def check():
+def check(endpoint=""):
     """有新版返回 dict；已是最新返回 None。网络/接口异常抛 RuntimeError。"""
     import requests
+    endpoint = optional_https_url(endpoint)
+    if not endpoint:
+        raise ValueError("请先填写更新接口。")
     try:
-        r = requests.get(API, timeout=15,
-                         headers={"Accept": "application/vnd.github+json"})
+        r = requests.get(endpoint, timeout=15, headers={"Accept": "application/json"})
     except Exception as e:
-        raise RuntimeError("连不上 GitHub：%s" % e)
+        raise RuntimeError("无法连接更新接口。") from e
     if r.status_code != 200:
-        raise RuntimeError("GitHub 返回 %d（仓库可能是私有的或限流）" % r.status_code)
+        raise RuntimeError("更新接口返回 HTTP %d。" % r.status_code)
     d = r.json()
     tag = d.get("tag_name") or ""
     if _ver(tag) <= _ver(__version__):

@@ -25,8 +25,11 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install numpy janome zhconv
 
-      - name: Pipeline selftest (13 checks, no data required)
+      - name: Pipeline selftest (no data required)
         run: python work/pipeline/pipeline.py selftest
+
+      - name: Run dashboard CLI
+        run: python work/pipeline/tools/dashboard.py --help
 
       - name: Empty-subtitle gate selftest (4 cases)
         run: python work/scripts/empty_check.py --selftest
@@ -64,7 +67,7 @@ jobs:
           if [ -n "$hit" ]; then
             echo "$hit"; echo "::error::音频/模型文件被提交了"; fail=1
           fi
-          hit=$(git ls-files | grep -v '\.gitkeep$' | grep -E '^(work/)?(RJ[0-9]|kikoerusubtitle|runs|regset|knowledge|tmp|internal|data|assets)' | head -5 || true)
+          hit=$(git ls-files | grep -v '\.gitkeep$' | grep -E '^(work/)?(RJ[0-9]|audio/|output/|runs|regset|knowledge|tmp|internal|data|assets)|^work/backups/|^onseicraft_(backup|userdata_bak)_' | head -5 || true)
           if [ -n "$hit" ]; then
             echo "$hit"; echo "::error::数据或内部台账被提交了（应被 .gitignore 挡住）"; fail=1
           fi

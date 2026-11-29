@@ -31,9 +31,11 @@ from scan_violations import (leak_rules, norm, omit_ratio, onomat_translit,  # n
                              RE_Q_JA, RE_NEG_JA, Q_JA_STRIP,
                              NEG_JA_STRIP, NEG_JA_RESTRIP, Q_JA_RESTRIP)
 
+import rootloc
+
 ROOT = os.environ.get("KIKOERU_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # 可用 KIKOERU_LRC_ROOT 指向别的成品目录（例如 cue 管线的试点输出）
-OUT_ROOT = os.environ.get("KIKOERU_LRC_ROOT", os.path.join(ROOT, "kikoerusubtitle"))
+OUT_ROOT = os.environ.get("KIKOERU_LRC_ROOT", rootloc.PROD)
 ASR_ROOT = os.path.join(ROOT, "data/draft")
 
 # —— 数据依赖用例（PILOT_TRACKS / KNOWN_LEAKS）需要具体作品的成品目录。
@@ -1205,7 +1207,7 @@ SAKURA_CLEAN = [
     ("我也想创作甜蜜蜜的作品，今后也请各位多多支持天神糖HIYOK",
      "ラブラブな作品もまた作りたいし 今後とも天神"),
     # 长句（≥24 字且 ≥4 汉字）里的重复是原文带来的，不能判 loop
-    # （实测 RJ1228193 轨01 19:01.70 一句 80 字的射精描写被整句吞成「…」）
+    # （实测 RJ80000004 轨01 19:01.70 一句 80 字的射精描写被整句吞成「…」）
     ("唔，小弟弟又变得更硬了，色色的液体也沾在姐姐的手上，发出下流的声音哦——"
      "黏糊糊、撸撸、咕啾咕啾、撸撸，脑子里一片空白——",
      "ぐぅ、おーちんぽんも、また一段と固くなって、エッチのおしるも、姉上の手に絡んで、"

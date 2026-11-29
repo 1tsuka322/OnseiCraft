@@ -4,7 +4,7 @@
 
 把「拖入音频 → 生成中文字幕」这件事包成一个人能用的软件，**不改变管线本身的任何行为**：
 它仍然走 `pipeline_lib` 的六阶段、仍然只通过 `promote` 进成品目录、仍然受十一项门禁约束。
-OnseiCraft 只做三件事：收集输入、展示进度、把 ASR 原文留下来给反馈日志用。
+字幕工房收集输入、展示进度，并保留 ASR 原文供反馈使用。外部音声库由用户自行配置。
 
 ```
 双击 OnseiCraft.bat
@@ -29,6 +29,24 @@ OnseiCraft 只做三件事：收集输入、展示进度、把 ASR 原文留下�
   可以「停止」（当前阶段跑完才停，已完成的阶段会保留）。
 - **完成**：给出字幕目录并可一键打开；同时问「保留 ASR 原文 / 不保留并删除」。
 
+### 每日推荐
+
+顶部可切换「仅保护 R18」「全部保护」「关闭保护」，默认同时隐藏受保护作品的标题、题材标签和具体偏好标签。悬停在卡片任意位置约 180 毫秒后即可预览，移出即恢复保护。设置保存在本机，模糊图由后台生成并缓存。
+
+主站和 API 地址默认为空，顶部只显示本地字幕工房。到「设置 → 扩展 · 外部音声库」保存有效地址后，顶部会出现「每日推荐」。清空两个地址并保存即可恢复离线界面。推荐使用所配置的 HTTP API、本地权重和缓存，模型接口调用量为零。
+
+- 主站使用 `https://your-site.example` 这样的 HTTPS 地址。API 地址选填，每行一个，例如 `https://api.example.com`。只填主站时先尝试主站，再去掉主机名开头的 `www.` 或 `api.`，生成 `api.` 子域名。填了 API 列表时按列表顺序容错切换。只填 API 也可浏览推荐和复制作品号，设置主站后可打开作品页。
+- 「导入源配置」接受包含 `web_base` 和 `api_bases` 的 JSON 或 Base64 配置串，回填后点保存。「导出源配置」仅将这两个地址字段编码并复制到剪贴板。
+- 「清空源配置」会立即保存空地址、清除本地登录信息并隐藏推荐入口。没有确认标记的旧版地址与凭据不会回填。可选 JWT 或账号登录，密码仅用于当次请求。未登录时可浏览 5 部来自当前源的高评分作品。
+- 同步会分页读取收藏、标记、自建歌单和收藏歌单。推荐按天缓存，「换一批」会记录已推荐作品。
+- 「筛选设置」可选择全年龄、R15 和 R18，并分别管理题材 Tag 与标题关键词。默认对站内发现生效，可启用库内过滤。
+- 题材 Tag 可手动输入、从站内标签联想中点选，或右键卡片标签选择「屏蔽此 Tag」。标题关键词支持回车或逗号添加。
+- 筛选变更后会保留符合条件的卡片、补齐空位并更新当日缓存。标签联想缓存自站内目录，未登录时可从公开作品获取标签。
+- 点击作品号复制到剪贴板。点击卡片其他区域，在系统浏览器打开作品。
+- 推荐设置、JWT、收藏索引和封面保存在本机的 `work/data/daily_picks/`。
+
+在 `work/app` 目录运行 `python -m unittest discover -s tests` 可验证推荐和同步的本地逻辑。
+
 ## 2. 数据流（路径别搞混）
 
 ```
@@ -37,7 +55,7 @@ OnseiCraft 只做三件事：收集输入、展示进度、把 ASR 原文留下�
                               ↓
                     work/runs/<run_id>/        沙盒：01_asr … 06_checks
                               ↓ promote（自动备份 + 门禁检查）
-                    输出目录/<RJ>/*.lrc        默认 <repo>/kikoerusubtitle
+                    输出目录/<RJ>/*.lrc        默认 <repo>/output
                               ↓ 用户选「保留」
               work/data/asr_cache/<RJ>/<run_id>/    asr / fix / lrc 三份
                               ↓
@@ -96,16 +114,11 @@ OnseiCraft 只做三件事：收集输入、展示进度、把 ASR 原文留下�
 
 ## 8. 打包成安装包
 
-```bash
-# 1) exe（onedir；onefile 每次启动要解压 1GB 且管线每阶段起一次子进程，不可接受）
-python -m PyInstaller --noconfirm --clean \
-  --distpath work/tmp/pydist --workpath work/tmp/pybuild work/app/OnseiCraft.spec
-
-# 2) 安装包（Inno Setup 6；装完可自选安装目录、建开始菜单/桌面快捷方式、可从控制面板卸载）
-"C:\Users\<你>\AppData\Local\Programs\Inno Setup 6\ISCC.exe" work/app/installer.iss
+```powershell
+.\work\app\build.ps1
 ```
 
-产物：`work/tmp/installer/OnseiCraft-0.1.0-Setup.exe`（约 600MB，装完约 1.2GB）。
+脚本会生成便携版和安装包，路径都在 `work/tmp/builds/<构建编号>/`。参数、产物和发版步骤见 [BUILD.md](BUILD.md)。
 
 **装到哪**：默认 `%LOCALAPPDATA%\Programs\OnseiCraft`（不需要管理员）。不建议装进
 `Program Files`——程序要在自己目录下写 `work\runs`、`work\data`，那里不可写。
@@ -118,9 +131,8 @@ python -m PyInstaller --noconfirm --clean \
 | **有** | Python 运行时、PySide6、ctranslate2 + cuBLAS/cuDNN（GPU 推理必需）、faster-whisper、onnxruntime、`work/{scripts,pipeline,presets}` |
 | **没有** | **模型**（约 8GB）、音频、成品字幕、语料 |
 
-模型不打包是硬约束：whisper large-v2 3.1GB + Sakura-7B 4.2GB + llama.cpp CUDA 0.7GB，塞进去安装包要 8GB 以上。
-所以做成**首次启动检测 + 一键下载**：首页会提示缺什么，设置页点「下载」自动下到
-安装目录的 `models\` 并写好配置（支持断点续传、可切国内镜像 hf-mirror.com）。
+首次运行需下载约 8GB 的模型与推理组件（Whisper large-v3、Sakura-7B 和 llama.cpp CUDA）。
+首页会提示缺少哪些模型，可在设置中浏览并选择本地文件。填入用户自己的模型下载地址或推理引擎发布接口后，也可点「下载」安装到 `models/`。下载支持断点续传。
 
 ### 三个只有打包后才会暴露的坑
 
@@ -159,7 +171,7 @@ python -m PyInstaller --noconfirm --clean \
 {app}/work/pipeline/pipeline.local.json   你的模型路径（iss 里 Excludes 掉了）
 {app}/work/data/                    ASR 暂存、锁、反馈日志、运行记录
 {app}/work/runs/                    每次执行的沙盒
-{app}/kikoerusubtitle/              已生成的字幕
+{app}/output/              已生成的字幕
 ```
 
 ⚠️ 一个例外：如果你手改过 `work/presets/` 里的知识表，**更新会被覆盖**。

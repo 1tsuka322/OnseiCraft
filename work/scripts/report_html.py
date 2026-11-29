@@ -22,7 +22,7 @@
 - 明细：lexical（脱落/省略/音译/拉丁）/ person（人称风险）/ locks（锁落地）/ trunc（截断）
 
 用法：
-  python scripts/report_html.py --rj RJ1058739      # 自动找最新 run
+  python scripts/report_html.py --rj RJ80000013      # 自动找最新 run
   python scripts/report_html.py --run <run_id>
   python scripts/report_html.py --all               # 每部一份
 """
@@ -52,28 +52,28 @@ KIND_CN = {"contract": "执行契约", "output": "输出合法性", "audit": "�
 
 CSS = """
 body{font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
-     margin:0;padding:24px 32px;color:#1a1a1a;background:#fafafa;max-width:1200px}
-h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:26px 0 10px;
-   padding-bottom:6px;border-bottom:1px solid #e0e0e0}
-.sub{color:#666;font-size:13px;margin-bottom:16px}
-.badge{display:inline-block;padding:2px 10px;border-radius:10px;font-size:12px;
+     margin:0;padding:24px 32px;color:#eef1ff;background:#121524;max-width:1200px}
+h1{font-size:21px;margin:0 0 4px;color:#fff}h2{font-size:16px;margin:26px 0 10px;
+   padding-bottom:6px;border-bottom:1px solid #2e3557;color:#f48fb1}
+.sub{color:#8d97bd;font-size:13px;margin-bottom:16px}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;
        font-weight:600;margin-right:8px}
-.ok{background:#e6f4ea;color:#137333}.bad{background:#fce8e6;color:#c5221f}
-.warn{background:#fef7e0;color:#b06000}
-table{border-collapse:collapse;width:100%;margin:8px 0;background:#fff;
-      box-shadow:0 1px 2px rgba(0,0,0,.06)}
-th,td{padding:7px 10px;text-align:left;border-bottom:1px solid #eee;
+.ok{background:rgba(74,222,160,.16);color:#4adea0}.bad{background:rgba(248,113,113,.16);color:#f87171}
+.warn{background:rgba(251,191,36,.16);color:#fbbf24}
+table{border-collapse:collapse;width:100%;margin:8px 0;background:#1a1e33;border:1px solid #2e3557;
+      border-radius:10px;overflow:hidden}
+th,td{padding:8px 11px;text-align:left;border-bottom:1px solid #252b46;
       vertical-align:top;font-size:13px}
-th{background:#f5f5f5;font-weight:600;font-size:12px;color:#555}
-td.t{white-space:nowrap;color:#666;font-variant-numeric:tabular-nums;width:70px}
+th{background:#212640;font-weight:600;font-size:12px;color:#c4cbe6}
+td.t{white-space:nowrap;color:#8d97bd;font-variant-numeric:tabular-nums;width:70px}
 td.k{white-space:nowrap;width:110px}
-details{margin:10px 0}summary{cursor:pointer;font-weight:600;padding:6px 0;
-        color:#0b57d0}summary:hover{text-decoration:underline}
-.empty{color:#999;font-style:italic;padding:8px 0}
-.gates{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}
-.gate{padding:6px 10px;border-radius:6px;background:#fff;font-size:13px;
-      box-shadow:0 1px 2px rgba(0,0,0,.06)}
-code{background:#f0f0f0;padding:1px 5px;border-radius:3px;font-size:12px}
+details{margin:10px 0;background:#1a1e33;border:1px solid #2e3557;border-radius:10px;padding:8px 14px}
+summary{cursor:pointer;font-weight:600;padding:6px 0;color:#8da0ff}
+summary:hover{color:#ec6b92}
+.empty{color:#8d97bd;font-style:italic;padding:8px 0}
+.gates{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.gate{padding:8px 12px;border-radius:9px;background:#1a1e33;border:1px solid #2e3557;font-size:13px}
+code{background:#212640;border:1px solid #2e3557;color:#c7d0f0;padding:1px 5px;border-radius:4px;font-size:12px}
 """
 
 
@@ -153,7 +153,7 @@ def render(rid):
 
     # ---- 按类别汇总（防 by_kind 误读）----
     # ⚠️ manifest 的 gate.by_kind 列的是「该类的**所有**门禁」，不管红绿。
-    #    直接读会以为整类都红（RJ1228193 的日志写 output:["check","lexical"]，
+    #    直接读会以为整类都红（RJ80000004 的日志写 output:["check","lexical"]，
     #    实际 check 是绿的）。这里从每个门禁自己的 ok 重新派生，不猜、不复用 by_kind。
     kinds = {}
     for k, v in gates.items():

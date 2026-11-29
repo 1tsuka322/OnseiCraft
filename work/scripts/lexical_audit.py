@@ -41,8 +41,8 @@ DS                      → 「DS」            （2 字母拉丁残留，check 
 
 ## 用法
 
-    python lexical_audit.py --lrc ../kikoerusubtitle --asr runs/<run_id> --rj RJ1228193
-    python lexical_audit.py --all --lrc ../kikoerusubtitle --asr-root runs
+    python lexical_audit.py --lrc ../output --asr runs/<run_id> --rj RJ80000004
+    python lexical_audit.py --all --lrc ../output --asr-root runs
     python lexical_audit.py --selftest
 
 `--asr` 给 run 目录（自动找 `02_asr_fix/<RJ>/asr_fix`，退 `01_asr/<RJ>/asr`），
@@ -69,7 +69,7 @@ KANA = re.compile(r"[\u3040-\u309f\u30a0-\u30ff]")
 KANA_ONLY = re.compile(r"^[\u3040-\u309f\u30a0-\u30ff\u30fc]+$")
 # 中文侧「全虚词」的允许集：y=语气 e=叹词 w=标点 o=拟声 x=非语素字
 # ⚠️ 2026-11-07：`o`（拟声词）**不能算虚词**。拟声译拟声（ドクドクする→噗通噗通）是
-# 正确译法，把它当「实词脱落」是判据缺陷 —— 全库重跑时 RJ1623028/RJ1065777 都卡在这条上。
+# 正确译法，把它当「实词脱落」是判据缺陷 —— 全库重跑时 RJ80000010/RJ80000006 都卡在这条上。
 # 虚词只保留：y 语气 / e 叹词 / w 符号 / x 非语素字。
 FUNC_FLAGS = ("y", "e", "w", "x")
 # ⚠️ jieba 的标注和 ICTCLAS 不一样，光看 flag 会漏：
@@ -87,7 +87,7 @@ except Exception:
     _LATIN_OK = {"AV", "JK", "SM", "VIP", "OK", "NG", "BGM", "SE", "CM", "DVD",
                  "ID", "HP", "TV", "OL", "BBA", "NTR", "POV", "ASMR", "LINE"}
 # 2 字母拉丁里**本来就没问题**的：中文句子里夹英文缩写是正常写法。
-# `check.py` 的 LATIN 是 {3,}，管不到这些；这里补一张小表，避免把 EX2/DLsite 报成残留。
+# `check.py` 的 LATIN 是 {3,}，管不到这些；这里补一张小表，避免把 型号缩写和专名 报成残留。
 # ⚠️ 只收「出现在专有名词里」的缩写，别把 `DS`/`JQ` 这类漏进来的垃圾也加进来。
 LATIN2_OK = {"EX", "DL", "MC", "JW", "QQ", "Me", "AV", "JK",
              "SM", "HP", "TV", "ID", "SE", "CM", "NG", "PC", "VR", "CV",
@@ -310,9 +310,6 @@ def require_jieba():
     **每一行有实词的都会被判 `content_drop`**。实测同一部作品：
     缺 jieba 报 10 条脱落，装上 jieba 报 **0 条**。
 
-    2026-11-08 下午就是因为 `selfcheck.py` 用 `sys.executable`（workbuddy 的 python 3.13，
-    没装 jieba）跑 06，得出「10 个样品 9 个红」的假结论，白折腾了半天。
-
     所以这里**直接退出**，而不是静默产出一堆垃圾数字。
     """
     if _jieba() is None:
@@ -320,7 +317,6 @@ def require_jieba():
             "\n[lexical_audit] ❌ 缺 jieba，拒绝运行。\n"
             "  没有 jieba 时中文分词返回空 → 每一行有实词的都会判 content_drop（假阳性 100%）。\n"
             "  请用装了 jieba 的解释器：\n"
-            "    C:/Users/zyk/.workbuddy/binaries/python/envs/default/Scripts/python.exe\n"
             "  或 `pip install jieba`。\n\n")
         raise SystemExit(2)
 
@@ -741,7 +737,7 @@ def audit_track(rows, segs, cfg):
     ⚠️ 逐行判会把「显示行拆分」全报成实词脱落：一条 cue 的译文被
     `render_display_lines` 按逗号切成 2 行时，ASR 段的起点落在第 1 行，
     整段日文就都归给第 1 行，而第 1 行只承载「啊。」—— 看着就像整句丢了。
-    实测 RJ1530549 123.08 的「啊。」，下一行 124.98 就是「我 那个 随时都可以」，
+    实测 RJ80000011 123.08 的「啊。」，下一行 124.98 就是「我 那个 随时都可以」，
     整句一个词没丢。第一版 302 条里一大半是这么来的（memory 里
     「per-row 视图会让他误判」说的就是这个）。
 
@@ -755,11 +751,11 @@ def audit_track(rows, segs, cfg):
     # ⚠️ 2026-11-08：容差从 0.05 放宽到 1.2 秒。
     # 译文（LRC 行）的时间戳常常比对应 ASR 段**提前 0.3~1.1 秒**（cue 起点 vs 段起点），
     # 用 0.05 会把这一行判给**上一段**，导致本段"没有中文"、上一段"中文全是拟声"
-    # → 两边都误报。RJ1065777 743.20 实测：`仮のとこで小刻みに絞りながら`（739.68-743.20）
+    # → 两边都误报。RJ80000006 743.20 实测：`仮のとこで小刻みに絞りながら`（739.68-743.20）
     # 的译文在 738.59，而 746.32 的「啾噗啾噗」被算进这一段 → content_drop。
     # 1.2 秒足以覆盖实测偏移，又不至于把上一段末尾的句子抢过来。
     # ⚠️ 2026-11-08 15:4x：做成可调（`KIKOERU_LEX_TOL`），因为样品集上出现「完整译文被判
-    # 脱落」的误报（RJ1124502 脱 10，逐条看都是译全了的）。要 A/B 直接设环境变量，别改常量。
+    # 脱落」的误报（RJ80000077 脱 10，逐条看都是译全了的）。要 A/B 直接设环境变量，别改常量。
     _tol = float(os.environ.get("KIKOERU_LEX_TOL", "1.2"))
     owner = [-1] * len(rows)
     j = -1
@@ -776,7 +772,7 @@ def audit_track(rows, segs, cfg):
     for o, idxs in groups.items():
         ja = segs[o].get("text") or ""
         # ⚠️ 用空格拼，不能 `"".join`：显示行是分开的两句，直接拼会造出假词。
-        # RJ1458584 实测：`…艾尔 M M` + `M 莉娜…` 拼成 `MM` → 误触 2 字母拉丁判据。
+        # RJ80000076 实测：`…艾尔 M M` + `M 莉娜…` 拼成 `MM` → 误触 2 字母拉丁判据。
         zh = " ".join(rows[i][1] for i in idxs)
         r = audit_row(ja, zh, cfg)
         if r:

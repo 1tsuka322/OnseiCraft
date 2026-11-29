@@ -11,7 +11,7 @@
    用法：
      python scripts/issue_report.py                      # 每部取最新 run
      python scripts/issue_report.py --out xxx.md
-     python scripts/issue_report.py --rj RJ01654115 ...  # 只看指定部
+     python scripts/issue_report.py --rj RJ80000009 ...  # 只看指定部
 
 输出三段：
   A 语料/译法  —— 角色名、拟声、人称、真错译（交 Gemini）

@@ -10,7 +10,7 @@
 ## ⚠️ 只给「已验证对齐」的锁补 ja（2026-10-31 首次链路验证的教训）
 
 朴素做法是「拿该时间戳的 ASR 文本填进去」。这在**锁本身已经错位**时是有害的：
-RJ01654115 的锁 `[05:51.22]` 文案是「啊 不行 不能随便把任何东西交给别人…」，
+RJ80000009 的锁 `[05:51.22]` 文案是「啊 不行 不能随便把任何东西交给别人…」，
 而该时刻 ASR 是 `おまんこおかしくなっちゃう`（小穴要变得奇怪了）—— 两者毫无关系。
 按时间填 ja 会让这对 (zh, ja) **看起来完全一致**，匹配器于是信心十足地把
 一句不相干的中文盖到那一行上。**错位比丢失更坏**：丢失会被覆盖率门禁报出来。
@@ -35,6 +35,8 @@ import time
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPTS)
 from lock_match import norm_ja, sim_ratio   # noqa: E402
+
+import rootloc
 
 ROOT = os.environ.get("KIKOERU_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LOCKS = os.path.join(ROOT, "data", "locks")
@@ -103,7 +105,7 @@ def ja_at(segs, t, back=4.0, fwd=3.0, maxn=3):
     return "".join((s.get("text") or "") for s in near[:maxn]).strip()
 
 
-PROD = os.path.join(os.path.dirname(ROOT), "kikoerusubtitle")
+PROD = rootloc.PROD
 PUNCT = re.compile(r"[\s、。，,．\.！!？\?…~～ー—\-·♡♪☆★「」『』（）()\[\]【】\"'“”‘’]")
 
 

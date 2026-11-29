@@ -7,7 +7,7 @@ r"""
 
 例：
   python polish.py "./asr_out" "$KIKOERU_ROOT/data/draft/RJ9000005" \
-                   "$KIKOERU_ROOT/kikoerusubtitle/RJ9000005"
+                   "$KIKOERU_ROOT/output/RJ9000005"
 
 风格资料默认读 $KIKOERU_ROOT\data\style（由 kikoeru-style-learn 生成）：
   parallel.json / style_guide.txt / hard_rules.txt / stats.json
@@ -49,7 +49,7 @@ SPACER_ON = os.environ.get("KIKOERU_LRC_END_SPACER", "1") == "1"
 # 关：维持 R28 行为（泄漏判坏格 → 退回初译）。
 SPK_PREFIX_ON = os.environ.get("KIKOERU_SPK_PREFIX", "0") == "1"
 # 行末句号剔除（2026-11-08 用户拍板，依据 Gemini GM5）。
-# 字幕行业惯例：番剧字幕组 / Netflix / DLsite 官方汉化行末一律不加句号；句号有强烈封口意味，
+# 字幕行业惯例：常见中文字幕行末一律不加句号；句号有强烈封口意味，
 # 破坏音声「耳边呢喃」的语气余韵。只保留有语气指向功能的 ？ ！ … ——。
 # 关掉用 KIKOERU_STRIP_PERIOD=0（回退到 2026-10-08 的「句末句号」规范）。
 STRIP_PERIOD = os.environ.get("KIKOERU_STRIP_PERIOD", "1") == "1"
@@ -167,7 +167,7 @@ def apply_lock(fn, ts, text, ja="", cue_idx=None, row_times=None):
         # ⚠️ 2026-10-31 修：**必须让给更近的那一行**。
         # 以前是「窗口内谁先来谁拿走」（行是按时间顺序遍历的），于是锁的 ts 落在
         # cue 的第 2 个显示行时，第 1 行会以 bd=4.68 把它抢走 → 写错行 + 原行内容
-        # 被覆盖成重复句（RJ1623028 00:30.38 实测：整句被搬到上一行）。
+        # 被覆盖成重复句（RJ80000010 00:30.38 实测：整句被搬到上一行）。
         # 现在先问一遍「同 cue 里有没有更近的行」，有就什么都不做，等那行来取。
         if row_times:
             _mine = bd
@@ -968,13 +968,13 @@ def cleanup(t, stats):
     t = t.replace("\u30fc", "")
     # 译文里残留的日文写法（2026-10-28 R154，用户拍板「ヶ 删掉」）。
     # 和上面的「ー」同一类问题：初译把源语原样留在中文里 → check.py 判日文残留 →
-    # **硬门禁失败**（RJ01654115 复跑时 9 行全是这一个根因）。必须在 cleanup 里做，
+    # **硬门禁失败**（RJ80000009 复跑时 9 行全是这一个根因）。必须在 cleanup 里做，
     # 因为这是「确定性归一」，不该再赌模型下一次会不会自己改对。
     t = dejapanize(t)
     # 日语网络用语 `w` / `ww`（= 笑い）：**不译成「哈哈」**（Gemini 2026-11-07 复核）。
     # 音声作品里它不是台词，是台本/ASR 带进来的书写符号；声优若真是气音轻笑，
     # 中文该用「……呵」或省略，绝不是「哈哈」。这里是**确定性剔除**，
-    # 不赌模型下一次会不会自己删（实测 RJ1623028 / RJ1065777 各留了一处）。
+    # 不赌模型下一次会不会自己删（实测 RJ80000010 / RJ80000006 各留了一处）。
     # 只删「独立出现」的 w（前后不是字母），避免误伤英文单词。
     # 注意 `ww` 是 2 字母，会被 lexical 的 LATIN2 判成拉丁残留 —— 剔掉同时解决两个问题。
     t = re.sub(r"(?<![A-Za-z])[wｗ]+(?![A-Za-z])", "", t)
@@ -982,7 +982,7 @@ def cleanup(t, stats):
     # Gemini 原话：「彻底封杀『咕啾』『努恰』『啾噜』『毕恰』等滑稽机翻」——
     # 汉语里没有对应字，硬凑出来的字读者只能靠猜，信息量比省略号更低。
     # ⚠️ 为什么放在 04 而不是 ZH_MAP：实测 03 根本不用遮蔽器，这些词是 **Sakura 自己写的**
-    #    （RJ377265 成品 109 处「咕啾」，而日语侧水音只有 10 处）。改 ZH_MAP 只影响 1/6397 行。
+    #    （RJ80000001 成品 109 处「咕啾」，而日语侧水音只有 10 处）。改 ZH_MAP 只影响 1/6397 行。
     # ⚠️ 只封「确定是生造」的：啪叽/啪嗒/咻咻 是通用中文拟声，不动。
     if BAN_ONO_ON:
         t = BAN_ONO_RE.sub("……", t)
@@ -1655,9 +1655,9 @@ def load_ledger(draft_dir=None):
         # draft_dir 形如 <作品>/draft_hymt 或 <作品>/draft
         parent = os.path.dirname(os.path.abspath(draft_dir))
         rj = os.path.basename(parent)
-        # 作品根：draft_dir 的父目录再往上找 meta.md（kikoerusubtitle/<rj>/meta.md）
+        # 作品根：draft_dir 的父目录再往上找 meta.md（output/<rj>/meta.md）
         root = os.path.dirname(parent)
-        meta = el.find_meta_for(rj, [root, os.path.join(os.path.dirname(root), "kikoerusubtitle")])
+        meta = el.find_meta_for(rj, [root, os.path.join(os.path.dirname(root), "output")])
         asr = os.path.join(parent, "asr")
         if rj:
             _LEDGER = el.build_ledger(rj, meta, asr)
@@ -2793,14 +2793,14 @@ def main():
                         _out = [(d["start"], d["text"]) for d in _dls]
                     # 同一 cue 内的显示行去重（R155）：`render_display_lines`
                     # 偶尔把同一句中文贴到连续两个时间戳上（实测全库 193 处，
-                    # RJ377265 一部 99 处）。观众看到的是同一句话连着闪两遍。
+                    # RJ80000001 一部 99 处）。观众看到的是同一句话连着闪两遍。
                     # 只去 **cue 内** 的重复：跨 cue 去掉会让那个 cue 一行都不剩，
                     # 触发下面 `keep < len(lines)` 的硬门禁。
                     _prev_tx = None
                     # ⚠️ 只统计**会真正接收锁**的行：空文本是清屏 spacer，
                     # 写盘循环里 `if _tx:` 才调 apply_lock，spacer 永远拿不走锁。
                     # 把它们算进「更近的行」会让锁被让给一个空行 → 静默丢失
-                    # （RJ377265 实测：锁的 ts 落在 spacer 上时整条锁消失）。
+                    # （RJ80000001 实测：锁的 ts 落在 spacer 上时整条锁消失）。
                     _row_ts = [lock_match.parse_ts(fmt_lrc(x[0]))
                                for x in _out if (x[1] or "").strip()]
                     for _t, _tx in _out:

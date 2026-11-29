@@ -57,13 +57,13 @@ python serve.py stop
 
 ### fetch_script.py / extract_script.py / script_align.py —— 台本链路（有台本时替代 ASR 文本）
 
-asmr.one 上部分作品带台本（`type=='other'` 的 PDF、`type=='text'` 的逐轨 txt）。
+兼容源的音轨树可包含台本（`type=='other'` 的 PDF、`type=='text'` 的逐轨 txt）。
 有台本就用台本打轴：**台本文本准确 + 带说话人标记，ASR 只当时间锚点**。
 
 ```bash
-# ① 检测 + 下载 + 提取（传 RJ 号即可）
-python fetch_script.py 1715662
-#    → data/draft/RJ1715662/script/*.txt
+# ① 从显式配置的源读取台本
+python fetch_script.py RJ9000001 --api-base https://api.example.com
+#    → data/draft/RJ9000001/script/*.txt
 #    返回 0 = 有台本；返回 1 = 没有，走正常 ASR 流程
 
 # ② 单独提取竖排 PDF
@@ -179,7 +179,7 @@ python ../../../tmp/daily/errata_ctx_check.py --json ../../../regset/r133/ctx_ch
 2. **反例穷举会判死条目**：语料里出现全是正确用法（`怪我` 5/5、`暴走` 4/4）→ 降 `review`；
    写不出正向条件又删不掉 → 降 `review` 或缩 `works`。
 3. **errata 修的是 ASR，成品不会自动变好**——成品是旧 ASR 译的，字面译会留着。
-   加条目后必须 `grep -rn "写生\|处世\|战士\|八寸棒" ../../../../kikoerusubtitle --include=*.lrc`。
+   加条目后必须 `grep -rn "写生\|处世\|战士\|八寸棒" ../../../../output --include=*.lrc`。
 
 ### adjudicate_asr_fix.py —— 候选裁决（绿/黄/红，2026-10-24 R112 新增）
 
@@ -445,7 +445,7 @@ python fill_timeline.py --run <run_id> [--apply]
 
 ### dedup_lines.py —— 删掉「和上一行一字不差」的重复行（2026-10-29 R155）
 
-`render_display_lines` 偶尔把同一句中文贴到两个**不同 cue** 上（全库 193 处，RJ377265 一部 99 处）。
+`render_display_lines` 偶尔把同一句中文贴到两个**不同 cue** 上（全库 193 处，RJ80000001 一部 99 处）。
 跨 cue 在 `polish.py` 里删不了：那个 cue 会一行不剩，触发 `keep < len(lines)` 硬门禁。
 
 ```bash
@@ -773,7 +773,7 @@ python repair_overlay.py --reject  t09-0312        # 原译更好 → 经 fixlin
 
 ```bash
 python rebase_overlay_by_text.py                  # 只出 diff（默认，不写盘）
-python rebase_overlay_by_text.py --rj RJ1352698   # 只跑一个作品
+python rebase_overlay_by_text.py --rj RJ80000003   # 只跑一个作品
 python rebase_overlay_by_text.py --apply          # 改成品 + 重写 t0 + 重打 E1 锁
 ```
 
@@ -824,7 +824,7 @@ python refine_glossary.py --gaps     # 用语料分词找「高频但术语表�
 所以不用模型打分。**
 
 ```bash
-python mem_conformance.py --out-dir ../../../kikoerusubtitle --json out.json
+python mem_conformance.py --out-dir ../../../output --json out.json
 ```
 
 ### probe_fictive.py —— 虚构术语探针（2026-10-25 T5-B，四臂对照）
@@ -845,7 +845,7 @@ python probe_fictive.py --judge --out ../../../regset/r115/probe.json
 ⚠️ **不判「长度比」**——那是语义判断。
 
 ```bash
-python trunc_audit.py --dir ../../../kikoerusubtitle --md ../../../docs/terms/TRUNC_AUDIT_<日期>.md
+python trunc_audit.py --dir ../../../output --md ../../../docs/terms/TRUNC_AUDIT_<日期>.md
 ```
 
 （`--md` 目标文件首次运行会新建；默认值已指向 `docs/terms/`。）
@@ -909,8 +909,10 @@ python dedup_corpus.py --write --term 我慢汁
 | `fragment_join.py` | 碎片行合并的独立工具（管线内已由 cue 层处理）。 |
 | `lock_match.py` / `lock_migrate.py` / `lock_coverage.py` | **E1 句级锁的三件套**（见下方专节）。`test_lock_apply.py` 是边界测试（12/12）。 |
 | `lexical_audit.py` | **词汇层审计**：实词脱落 / 音译 / 2 字母拉丁（见下方专节）。`--selftest` 21/21。 |
-| `rootloc.py` / `styleloc.py` | **路径解析**：`rootloc` 找仓库根（work 的上一级），`styleloc` 找知识表目录（`KIKOERU_STYLE` → `data/style` → `presets`）。⚠️ 独立脚本**必须**用它们，别自己拼路径（`os.path.join(ROOT, "kikoerusubtitle")` 是 work 里的空目录）。 |
+| `rootloc.py` / `styleloc.py` | **路径解析**：`rootloc` 找仓库根（work 的上一级），`styleloc` 找知识表目录（`KIKOERU_STYLE` → `data/style` → `presets`）。⚠️ 独立脚本**必须**用它们，别自己拼路径（`os.path.join(ROOT, "output")` 是 work 里的空目录）。 |
 | `test_punct_norm.py` | 标点归一的边界测试。 |
+| `test_lock_realign.py` | 锁迁移的合成回归（149/149），只在临时目录跑。覆盖目标键占用与争用、轨名别名、历史记录保护、时间窗与过期计划、写盘失败和进程互斥、**显示行抢占**。 |
+| `lock_landing_check.py` | **锁迁移的逐条落地验收**。用 `--plan` 核对迁移后的新键，检查其他锁是否退化。支持 `--batch <批次沙箱>`。退出码 0 表示通过，1 表示锁退化或迁移未落地，2 表示基线无法对账。JSON 的 `contention` 列出同轨同 cue 中未获得显示行的锁，以及已获得显示行的锁。 |
 
 ## 词汇层审计：找「看起来是译文、其实是垃圾」的行（2026-10-31，P2）
 
@@ -961,8 +963,8 @@ DS             → 「DS」       2 字母拉丁残留（check 只抓 ≥3 字�
 
 ```bash
 python lexical_audit.py --selftest                                   # 21 项
-python lexical_audit.py --all --lrc ../kikoerusubtitle --asr-root runs
-python lexical_audit.py --lrc ../kikoerusubtitle --asr runs/<run_id> --rj RJ1228193
+python lexical_audit.py --all --lrc ../output --asr-root runs
+python lexical_audit.py --lrc ../output --asr runs/<run_id> --rj RJ80000004
 ```
 
 06 门禁里的 `lexical` 项就是它（`hard=False`，只出报表）。
@@ -1004,7 +1006,7 @@ python lexical_audit.py --lrc ../kikoerusubtitle --asr runs/<run_id> --rj RJ1228
 
 ### 标准样品集 `work/samples/`
 
-11 个部 / 12 条音频（`RJ422356` 两条）/ 12 类题材，单轨 3.2~8.0 分钟。
+11 个部 / 12 条音频（`RJ80000074` 两条）/ 12 类题材，单轨 3.2~8.0 分钟。
 选样标准与覆盖矩阵见 `samples/README.md`。元数据在 `samples/_meta/`：
 
 | 文件 | 内容 |
@@ -1019,17 +1021,17 @@ python lexical_audit.py --lrc ../kikoerusubtitle --asr runs/<run_id> --rj RJ1228
 
 | 脚本 | 作用 | 典型用法 |
 |---|---|---|
-| `selfcheck.py` | **跑管线 + 出原始指标**。`--asr` 全流程；默认只跑 02-06（01 有 `asr_meta`，参数一致就复用） | `python scripts/selfcheck.py`<br>`--only RJ1618225` / `--tag 病娇` / `--all` / `--baseline` |
+| `selfcheck.py` | **跑管线 + 出原始指标**。`--asr` 全流程；默认只跑 02-06（01 有 `asr_meta`，参数一致就复用） | `python scripts/selfcheck.py`<br>`--only RJ80000075` / `--tag 病娇` / `--all` / `--baseline` |
 | `golden_audit.py` | **语料探针评分**（不跑管线，秒级）。四维加权 PFI .35 / DLR .30 / EHR .20 / SA .15 | `python scripts/golden_audit.py --json out.json` |
-| `asr_cmp.py` | **v2/v3 逐样品对比**。结构量（段数/空洞/覆盖率）+ 关键词命中 + errata 命中 | `bash tmp/daily/asr_v2v3_one.sh RJ1458584`<br>然后 `python scripts/asr_cmp.py` |
-| `gap_audit.py` | **ASR 空洞审计**：相邻段间隔里到底有没有声音 | `python scripts/gap_audit.py --rj RJ1289104 --min-gap 30 --vad` |
+| `asr_cmp.py` | **v2/v3 逐样品对比**。结构量（段数/空洞/覆盖率）+ 关键词命中 + errata 命中 | `bash tmp/daily/asr_v2v3_one.sh RJ80000076`<br>然后 `python scripts/asr_cmp.py` |
+| `gap_audit.py` | **ASR 空洞审计**：相邻段间隔里到底有没有声音 | `python scripts/gap_audit.py --rj RJ80000012 --min-gap 30 --vad` |
 
 ### `selfcheck.py` 的指标与告警
 
 输出表：`RJ / 行 / 均字 / …% / 代词 / 风险 / 空洞s / lexical / tier / 可交付`。
 
 **「空洞s」= ASR 相邻段最大间隔**，≥15s 标 `!`。比「覆盖率」更能反映漏听 ——
-2026-11-08 实测 RJ1458584 的 v2 有 30 秒空洞（原文那段角色在念罩杯等级 `A B C D E F G H`），
+2026-11-08 实测 RJ80000076 的 v2 有 30 秒空洞（原文那段角色在念罩杯等级 `A B C D E F G H`），
 而 v2 的覆盖率 73% 反而**高于** v3 的 66%（大段吞静音抬高了覆盖率）。
 
 另有三类告警（不占表宽，但绝不能被忽略）：
@@ -1064,9 +1066,125 @@ python lexical_audit.py --lrc ../kikoerusubtitle --asr runs/<run_id> --rj RJ1228
 | 脚本 | 作用 |
 |---|---|
 | `repair_to_lock.py` | **把人工 repair 转成行级锁**。`repair --apply` 改的是 05 产物，实质内容只在 `tmp/` 里，任何上游重跑都会冲掉。转成 `data/locks/<RJ>.json` 才能扛住重跑。 |
-| `lock_realign.py` | **换模型后把丢失的锁重新对齐**。只处理「`zh` 不在成品里」的真丢失锁，按日文锚点在新 ASR 里找位置（1~3 段拼接 + 距离惩罚），`sim≥0.6` 且位移 ≤120 秒才迁移。 |
+| `lock_realign.py` | **换模型后把丢失/错位的锁重新对齐**。2026-11-13 重写（v2）：**先算整份计划、再验证目标键**（目标已占用 / 多条候选争同一目标 → 保留原记录，双方写进计划）；用**当前轨道**的 LRC 判落地状态（复用 `lock_coverage` 三态），不再被跨轨同文挡住；`--json` 出机器可读计划；写盘先独立备份再原子替换，重复执行零改动。2026-11-13 补修（v3）：**计划绑定锁文件字节指纹**（计划过期就整部拒绝写盘，5 类差异逐条报）、**时间窗先筛后排**、**退出码/状态明确**。2026-11-14（v5）：**目标锁位按 `norm_key()` 比较**（`.mp3` 与 `.mp3.lrc` 在 `polish.load_locks` 眼里是同一位置），别名锁进冲突明细、别名争用进争用明细。2026-11-16（v7）：**显示行抢占**——被别名顶掉的锁不能迁到别名 ±3s 内（会挤掉原本落地的那条）。`test_lock_realign.py` 149/149。详见下方专节。 |
 | `person_cases.py` | 导出人称风险明细（带日文原文 + 空判断列），供外部 AI 逐条判定。 |
 | `issue_report.py` | **问题池**：扫全部门禁/lexical/person/repairs，按「归谁解决」汇总成 md。⚠️ 自带新鲜度检测（`--since`），否则批次跑到一半会把旧 run 的绿当成今天的绿。 |
+
+### lock_realign.py —— 锁迁移：先算整份计划，再写盘
+
+```
+python scripts/lock_realign.py --rj RJ80000013                 # 干跑，人读摘要
+python scripts/lock_realign.py --rj RJ80000013 --json          # 干跑，计划打到 stdout
+python scripts/lock_realign.py --all --json plan.json         # 全库干跑，落 JSON
+python scripts/lock_realign.py --rj RJ80000013 --apply         # 写盘（先备份）
+python scripts/lock_realign.py --run runs/<run_id> --locks <锁目录副本> --json
+```
+
+入口：`--rj` / `--all` / `--apply`（旧用法不变）+ `--run`（指定 run 目录）/ `--runs` /
+`--locks`（锁目录，**试跑请指向副本**）/ `--lrc`（成品 LRC 根目录）/ `--json` / `--include-landed`。
+
+**结果码**（`plan.works[].items[].result`）：
+
+| result | 含义 | 会不会写盘 |
+|---|---|---|
+| `move` | 换键到新时间戳 | ✅ |
+| `reanchor` | `旧键 == 新键`，只补 `ja`（原位重锚，合法） | ✅ |
+| `unchanged` | 已在目标位且 `ja` 一致（重复执行的正常结果） | ❌ |
+| `conflict` | **目标键已有另一条锁** → 保留原记录；`conflict_with` 带占用者的 `zh`/`ja`，`same_sentence=true` 表示两条锚点一致（疑似重复登记，人工挑一条即可） | ❌ |
+| `contest` | 多条候选争同一目标键 → 全部保留，`contest_with` 列出参与方 | ❌ |
+| `review` | 待人工：`同轨错位`（锁文在某处、日文锚点指向别处且相差 >8s）或 `重复句近似并列且时间分不清` | ❌ |
+| `skip` | 有锚点但没迁移：锚点 <6 字 / `score<0.60` / 时间戳解析不了 / **窗内无候选**（`nearest_outside` 给窗外最近的那个，用来解释为什么放弃） | ❌ |
+| `no_anchor` | 没有日文锚点（含「错位但无锚」），交 `lock_migrate.py` 或人工 | ❌ |
+| `unreadable` | 锁文为空 / 该轨成品 LRC 不存在 / ASR 段读不了 | ❌ |
+| `landed` | 已在当前轨道落地（默认不进计划，`--include-landed` 才列） | ❌ |
+
+**退出码 / 状态**（调用方据此判成功，别只看 stdout）：
+
+| 退出码 | `plan.status` | 含义 |
+|---|---|---|
+| `0` | `ok` / `warning` | 计划正常。**`conflict`/`contest`/`review`/`skip` 都是正常结果**，不算失败 |
+| `1` | `error` | 有作业级失败：`run_not_found` / `locks_unreadable` / `lrc_missing` / **`stale_plan`（计划过期）** / `write_failed` |
+| `2` | — | 参数用法错误（`--run` 与 `--rj` 不一致、认不出 RJ 号、没给 `--rj/--all/--run`） |
+
+`plan.problems[]` 逐条带 `level`（error/warning）/ `kind` / `rj` / `detail`。
+`--all` 下「某部没有 run」「某部没有锁文件」只算 `warning`（历史常态），单部指定时才算 error。
+
+⚠️ **判据里七条容易踩的**：
+
+1. **搜索只在当前轨道内**。旧版在整部作品的合并文本里查「锁文是否已落地」，同一句短话
+   在别的轨道出现就把本轨道的迁移判成已落地 —— 实测全库 210 条里有 93 条是这么被挡掉的。
+2. **`lcs_ratio` 会把「跨度包含锁句」算成 1.0**，于是「提前 20 秒开始、吞掉下一句」的跨度
+   分数反而更高。已加 `over = min(1, len(锁)/len(跨度))` 惩罚；跨度比锁短（v3 切碎、
+   需要 1~3 段拼）时 `over=1`，原行为不变。
+3. **「锁文所在显示行」和「ASR 段 start」是两套时钟**，正常差 1~4 秒。判同轨错位用
+   `ANCHOR_TOL=8.0`（不是覆盖审计的 `TOL=3.0`），否则 3.2 秒的正常偏差会被当成错位。
+4. **时间窗必须排在排序之前**。`find_candidates()` 返回 `(窗内, 窗外)` 两份，只用窗内
+   排序和判歧义。旧版先取全轨第一名再判 `MAX_MOVE`，于是「窗外 3102 秒外有个高分片段」
+   会把窗内 3.9 秒的合格候选整条挡掉（全库 49 条被误判为放弃，修完救回 12 条迁移）。
+5. ⚠️⚠️ **目标锁位要按 `norm_key()` 比，不能比原始字符串**。`polish.load_locks()` 会先
+   `if fn.lower().endswith(".lrc"): fn = fn[:-4]`，再按 `(轨道名, 时间戳)` 建索引 ——
+   `x.mp3|[t]` 和 `x.mp3.lrc|[t]` 是**两个 JSON 键、同一个运行时锁位**，后读入的会把前一条
+   的译文和锚点顶掉。全库有 5 处这种别名对；v4 把其中 2 处（RJ80000013 `[00:44.08]`、
+   RJ80000071 `[07:19.56]`）判成 `reanchor`，等于往一条**已被顶掉**的记录上补锚点，运行时
+   完全无效。现在：目标锁位上有别的有效记录 → `conflict`（`conflict_with` 同时给
+   `key` 原始目标键 / `occupant_key` 占用方原键 / `occupant_keys` / `norm_key` / `alias`）；
+   两个候选指向同一锁位 → `contest`（原始键写法不同也抓得到）；同一锁位只有自己一条 →
+   原位重锚照常跑；`retired`/`review_required` 的别名在 `load_locks` 里被跳过，
+   只占用各自的原始 JSON 键。别名键可共存并显示在 `retired_aliases`，迁移到同名原始键仍判 `conflict`，保留历史记录。写盘前复核、过期差异判定用同一规则。
+6. ⚠️⚠️ **打分口径 `--rule`**（v6，默认 `bidir`）。`sim = max(子序列相似, jaccard) * min(cov_new, cov_old)`，
+   其中 `cov_new = 公共子序列/len(跨度)`、`cov_old = 公共子序列/len(旧锚)`。
+   `old` 是 v5 及以前的单向 `over = min(1, len(旧锚)/len(跨度))`，**只惩罚「跨度比旧锚长」**。
+   为什么必须双向：`lcs_ratio` 的分母是较短一侧，一两个字只要在旧锚里出现过就能拿 1.0 ——
+   真实副本 176 条候选里有 **22 条 `sim=1.0` 而新旧长度比不足一半**（`あー` 对 12 字、
+   `耳、` 对 7 字），迁移后就是把整句中文挂到 1 字 cue 上。
+   覆盖率用**子序列**不是连续子串：`おまんご気持ちいいの?` vs `おまんこ気持ちいいの?` 只差
+   1 个字，连续子串 6/10、子序列 9/10 —— 用连续子串会把大量正确迁移判成覆盖不足。
+   碎片 `cov_old<0.30` → `skip`；`0.30~0.50` 或「覆盖够但文本差」→ `review`（待人工，
+   这类往往是对的，只是证据不够自动迁移）。覆盖度进分数后排序会自动优先跨 2~3 段的拼接
+   （碎片 cov_old 0.2~0.5、拼接段 0.8~1.0），所以「长句被切碎」反而更容易被恢复。
+   每个可迁移/待审条目都带 `cov_new` / `cov_old` / `lcs_len` / `text_sim` / `alt`（次佳候选）。
+7. ⚠️⚠️ **显示行抢占**（v7，`ROW_RISK=3.0`）。`polish.apply_lock` 一条锁只落**一个显示行**，
+   落完即 `recs.pop()` 消费。所以「同一 cue 里两条活跃锁 + 只切出一个显示行」时，
+   先到的拿走、另一条永远没人消费 → 06 判 missing。
+   实测（RJ80000010 `[19:30.28]`）：`.mp3` 与 `.mp3.lrc` 同锁位，只有后读入的 `.lrc` 生效
+   （`.mp3` 本来就 missing）。迁移把 `.mp3` 挪到 `[19:30.12]`（目标键空闲），于是这个 cue
+   出现两条活跃锁，迁入的那条拿到行，**原本落地的 `.lrc` 变成 missing** —— 而汇总
+   77/12/7 一个数都没动。
+   计划阶段的判据：本条**当前被同锁位的活跃别名顶掉**（自己不生效）**且**目标时间落在
+   那个别名的 `ROW_RISK` 秒内 → `review`，`shadowed_by` 列出顶掉它的键。
+   全库实测 168 条 move 里有 1 条命中，对应上述案例。相邻时间的锁可能分属不同显示行，
+   以副本的 `lock_landing_check.py` 逐条核对结果为准。
+
+批量迁移在隔离副本跑完 04–06 后，用迁移前的锁快照与原 run 核对。发布前确认逐条验收退出码为 0，
+并检查硬门禁、时间戳和预期字幕差分。
+
+逐条验收将超出迁移时间窗、且生产 04 无显示行记录的旧错位命中列入 JSON 的 `out_of_window`。
+窗口取迁移工具的 `MAX_MOVE`（120 秒）。窗内命中、已有 04 落点、以及缺少可用 04 账本的记录继续参与回归拦截。
+
+```powershell
+python work/scripts/lock_landing_check.py --batch $batch --prod-locks $baselineLocks --plan $plan
+```
+
+写盘：每部作品在**跨进程互斥锁**（`<锁目录>/_locks/<RJ>.lock`）内
+「重读 → 校验字节指纹 → 备份 → 原子替换 → **记账**」，所以两个并发调用不会各自通过自己那份旧版本
+校验后互相覆盖（后到的那份必然判 `stale_plan`）。
+
+⚠️⚠️ **互斥锁是操作系统文件锁**（POSIX `fcntl.flock` / Windows `msvcrt.locking`），
+锁挂在文件句柄上，**句柄关闭或进程退出（含崩溃、`os._exit`）由内核自动释放**。
+所以：没有「锁文件年龄」判断（调旧 mtime 抢不走活锁）；锁文件**永不 unlink**
+（unlink 会换 inode，让两个进程各自"持有"同一把锁）。第一版用「`O_EXCL` 建文件 + 300 秒判陈旧」
+两个坑都踩了，别改回去。
+
+⚠️ **记账在落盘成功之后**。`changes` / `stats.applied` / `items[].applied` 一律等
+`_atomic_write_json()` 返回才写；原子替换抛异常（磁盘满、权限、被占用）时那个文件**零提交**，
+已成功的作品照常计数，CLI 返回 1。原来在落盘前就记账，会报告「改动 3 条」而文件字节没变。
+
+备份用 `O_EXCL` 独占创建（`_backup_<日期>/<文件名>`，重名加时分秒，**绝不覆盖已有备份**），
+写入用 `os.replace`。计划之后锁文件被改动（旧键被删 / 锚点或译文更新 / 变成退役或待审 /
+目标键被占）→ **整部作品拒绝写盘、保留当前字节**，`works[].stale=true` + `stale_changes[]` 逐条说明。
+`ja` 存新 ASR 原文（带标点），`ja_norm` 存规范化文本；另记 `ts_orig` / `realign_run` /
+`realign_sim` / `realign_at`（`ts_orig` 用 `setdefault`，重复执行不覆盖）。
+汇总计数由 `_recount()` 从 `items` 重算，**永远不会与逐条结果脱节**。
 
 ---
 
@@ -1146,7 +1264,7 @@ python scripts/ab03.py --run <run_id> --config "A:" --config "B:..." --stages 03
 它的条数依赖 03 的输出，而 03 的 A/A 就有 12.2% 行不同。**判定改动请用 `scripts/ab03.py`。**
 
 ```bash
-python scripts/length_audit.py --rj RJ01654115
+python scripts/length_audit.py --rj RJ80000009
 python scripts/length_audit.py --json /tmp/len.json
 ```
 
@@ -1169,8 +1287,8 @@ python scripts/length_audit.py --json /tmp/len.json
   （GM11 那 13 条补译就是这么对不上的，见 `GM11_LANDING_20261108.md`）。
 
 **实测**（2026-11-08）：
-- `RJ1561476`：4 处（Track07 的 `乌——！`×2 + `小宇`×2），无其他误改
-- `RJ1530549`：2 处（`咪咪小姐`→`米米小姐`、`库里欧纳`→`揉阴蒂自慰`）
+- `RJ80000005`：4 处（Track07 的 `乌——！`×2 + `小宇`×2），无其他误改
+- `RJ80000011`：2 处（`咪咪小姐`→`米米小姐`、`库里欧纳`→`揉阴蒂自慰`）
 - 合成用例 6/6：包括两条**应当不改**的（`揉着咪咪 好舒服` 的日文没有 `ミミィ`；
   `老师不行 以前肛门还很干净` 的整行不是拟声）
 

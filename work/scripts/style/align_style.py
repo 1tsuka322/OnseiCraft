@@ -6,7 +6,7 @@ r"""
   python align_style.py <人工字幕目录> <ASR目录> [--style DIR] [--tag 名称] [--no-llm]
 
 例：
-  python align_style.py "$KIKOERU_ROOT/kikoerusubtitle/RJ1401520" "./asr_out_1401520" --tag RJ1401520
+  python align_style.py "$KIKOERU_ROOT/output/RJ80000078" "./asr_out_1401520" --tag RJ80000078
 
 产出（默认写入 $KIKOERU_ROOT/data/style）：
   parallel.json    累积的「日→中」平行句对（多次运行会合并去重）

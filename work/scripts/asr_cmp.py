@@ -26,7 +26,9 @@ if hasattr(sys.stdout, "reconfigure"):
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 BASE = os.path.join(ROOT, "tmp", "asr_v2v3_samples")
-KW = os.path.join(ROOT, "samples", "_meta", "asr_keywords.json")
+from rootloc import sample_metadata  # noqa: E402
+
+KW = sample_metadata("asr_keywords")
 ERRATA = os.path.join(ROOT, "data", "style", "asr_errata.json")
 
 
@@ -50,7 +52,7 @@ def stats(segs):
     txt = "".join(s.get("text", "") for s in segs)
     cov = sum(dur) / max((segs[-1]["end"] - segs[0]["start"]), 1) * 100
     # 时间空洞：相邻段之间的空白。**这是「漏听」最硬的证据** ——
-    # 2026-11-08 RJ1458584 实测：v2 在 247.1→277.1 有 30 秒空白，
+    # 2026-11-08 RJ80000076 实测：v2 在 247.1→277.1 有 30 秒空白，
     # 原文那段是角色在念 `A B C D E F G H`（数罩杯等级），v2 全丢，
     # 而 v3 完整保留。覆盖率（73% vs 66%）反而看不出这件事 ——
     # 因为 v2 段长（大段吞静音），v3 段碎（静音单独留空）。
@@ -74,7 +76,7 @@ def errata_hits(text):
     ⚠️ **只列不判**：errata 里有 `謝罪`/`悪夢`/`まず` 这类**本身是正常日语词**的
     条目，出现在正常语境里不算错。所以这里只输出命中清单供人工核，
     不做「命中多 = 差」的自动判断。
-    2026-11-08 RJ1260535 实例：
+    2026-11-08 RJ80000080 实例：
       v2 命中 謝罪（原文是 しゃせい = 射精）
       v3 命中 写生（同一处，也是 しゃせい）
       —— 两版都错，只是错法不同，自动计分会判成「打平」，人工才看得出。

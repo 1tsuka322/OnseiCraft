@@ -4,7 +4,7 @@
 ## 为什么单独做，不改 polish.py
 
 `render_display_lines` 会把同一句中文贴到**两个不同的 cue** 上（不是 cue 内部）。
-实测 RJ1623028 全库 25 处，改了 polish.py 的 cue 内去重只修掉 2 处——
+实测 RJ80000010 全库 25 处，改了 polish.py 的 cue 内去重只修掉 2 处——
 剩下 23 处都是跨 cue 的。
 
 跨 cue 在 polish 里删不了：那个 cue 会一行不剩，触发
@@ -57,7 +57,7 @@ def main():
         for t, zh in rows:
             # ⚠️ 纯「…」不能删：那是「这段有声音但没译出」的占位。
             # 删了会让那个 cue 一行不剩，empty_check 立刻报「空字幕」
-            # （实测 RJ1623028 Track05 删了 3 个连续的 …，直接挂门禁）。
+            # （实测 RJ80000010 Track05 删了 3 个连续的 …，直接挂门禁）。
             if zh and zh == prev and not re.fullmatch(r"[…\s]+", zh):
                 dropped.append((t, zh))
                 continue

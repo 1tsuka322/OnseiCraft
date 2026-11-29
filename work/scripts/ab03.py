@@ -20,7 +20,7 @@
 ## 用法
 
     # 最小用法：验 KIKOERU_PREFIX_ONO 有没有用
-    python scripts/ab03.py --run 20261107-200253_RJ1124502_production \\
+    python scripts/ab03.py --run 20261107-200253_RJ80000077_production \\
         --config "A:" --config "B:KIKOERU_PREFIX_ONO=1" --repeat 3
 
     # 只跑 03（快，但指标只有行数/空行数；不带 lexical）

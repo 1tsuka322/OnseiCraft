@@ -883,7 +883,7 @@ def main(argv=None):
     p = sub.add_parser("adopt", help="把既有成品接管进 runs/（不重跑）")
     add_common(p)
     p.add_argument("--all", action="store_true",
-                   help="接管 kikoerusubtitle/ 下全部作品（已接管的跳过）")
+                   help="接管 output/ 下全部作品（已接管的跳过）")
     p.add_argument("--source", default=None)
     p.add_argument("--script-dir", default="")
     p.add_argument("--note", default="")

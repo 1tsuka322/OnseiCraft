@@ -85,7 +85,7 @@ class AudioPage(Page):
         self.cl.addLayout(row)
         self.filelist = QListWidget()
         self.filelist.setMaximumHeight(118)
-        self.filelist.setStyleSheet("QListWidget{background:#FCFAF8;}")
+        self.filelist.setStyleSheet("QListWidget{background:%s;}" % theme.CARD_ALT)
         self.cl.addWidget(self.filelist)
         self.add(self.card)
         self.card.hide()

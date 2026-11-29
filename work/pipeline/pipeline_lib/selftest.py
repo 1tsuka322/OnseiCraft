@@ -2,7 +2,7 @@
 """管线自检（`pipeline selftest`）—— 针对外部评审指出的 P0 做**可复跑的断言**。
 
 全部在 `tmp/selftest_*/` 沙箱里跑（运行时改 `paths.*` 指向沙箱），
-不碰生产表、不碰 `runs/`、不碰 `kikoerusubtitle/`。
+不碰生产表、不碰 `runs/`、不碰 `output/`。
 
 每条断言都对应一个真实故障模式：
   S1 门禁失败必须让 run_stages 返回 False 且状态是 gate_failed（不能显示 ok）

@@ -24,7 +24,7 @@
 
     python scripts/audit_declared_vs_actual.py            # 全部样品
     python scripts/audit_declared_vs_actual.py --all      # 样品 + 生产 17 部
-    python scripts/audit_declared_vs_actual.py --rj RJ1019849
+    python scripts/audit_declared_vs_actual.py --rj RJ80000014
 
 退出码 0 = 全部一致；1 = 有不一致（可用于门禁）。
 """
@@ -37,6 +37,8 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+import rootloc
+
 ROOT = os.path.dirname(HERE)
 
 
@@ -135,7 +137,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rj", default="")
     ap.add_argument("--all", action="store_true", help="样品 + 生产 17 部")
-    ap.add_argument("--prod", default=os.path.join(ROOT, "..", "kikoerusubtitle"))
+    ap.add_argument("--prod", default=rootloc.PROD)
     a = ap.parse_args()
 
     targets = []

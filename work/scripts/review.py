@@ -108,22 +108,25 @@ def rows_of(rj):
 HTML = """<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>审阅：__RJ__</title>
 <style>
- body{font-family:system-ui,"Segoe UI",sans-serif;background:#f6f7f9;color:#1c1e21;margin:0;padding:16px}
+ body{font-family:system-ui,"Segoe UI","Microsoft YaHei",sans-serif;background:#121524;color:#eef1ff;margin:0;padding:18px}
  .wrap{max-width:1180px;margin:0 auto}
- .bar{position:sticky;top:0;background:#fff;border:1px solid #e3e6ea;border-radius:10px;padding:10px 14px;margin-bottom:12px;z-index:5}
- table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e3e6ea;border-radius:10px;overflow:hidden}
- th,td{padding:7px 8px;border-bottom:1px solid #eef1f4;font-size:13px;vertical-align:top}
- th{background:#f2f5f8;text-align:left;font-weight:600;position:sticky;top:56px}
- td.ts{color:#5b6570;white-space:nowrap;font-variant-numeric:tabular-nums}
- td.ja{color:#3c4650;max-width:330px}
- textarea{width:100%;border:1px solid #dfe4ea;border-radius:6px;padding:5px 6px;font:inherit;resize:vertical;min-height:30px}
- textarea.changed{border-color:#1a73e8;background:#f3f8ff}
- .flag{display:inline-block;background:#fff2e0;color:#8a5a00;border-radius:4px;padding:0 5px;margin:1px 2px 0 0;font-size:11px}
- .flag.hard{background:#ffe3e3;color:#a11}
- button{padding:6px 12px;border-radius:8px;border:1px solid #cfd6dd;background:#fff;cursor:pointer;font-size:13px}
- button.on{background:#1a73e8;color:#fff;border-color:#1a73e8}
- label{font-size:13px;color:#3c4650;margin-right:14px}
- input[type=checkbox]{vertical-align:-2px}
+ .bar{position:sticky;top:0;background:#1a1e33;border:1px solid #2e3557;border-radius:12px;padding:12px 16px;margin-bottom:14px;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+ table{width:100%;border-collapse:collapse;background:#1a1e33;border:1px solid #2e3557;border-radius:12px;overflow:hidden}
+ th,td{padding:8px 10px;border-bottom:1px solid #252b46;font-size:13px;vertical-align:top}
+ th{background:#212640;text-align:left;font-weight:600;color:#c4cbe6;position:sticky;top:62px}
+ td.ts{color:#8d97bd;white-space:nowrap;font-variant-numeric:tabular-nums}
+ td.ja{color:#c4cbe6;max-width:330px}
+ textarea{width:100%;background:#212640;color:#eef1ff;border:1px solid #2e3557;border-radius:8px;padding:6px 8px;font:inherit;resize:vertical;min-height:32px}
+ textarea:focus{outline:none;border-color:#ec6b92}
+ textarea.changed{border-color:#ec6b92;background:#2a1f36}
+ .flag{display:inline-block;background:rgba(251,191,36,.15);color:#fbbf24;border:1px solid rgba(251,191,36,.3);border-radius:5px;padding:1px 6px;margin:3px 3px 0 0;font-size:11px}
+ .flag.hard{background:rgba(248,113,113,.15);color:#f87171;border-color:rgba(248,113,113,.3)}
+ button{padding:6px 14px;border-radius:8px;border:1px solid #2e3557;background:#212640;color:#eef1ff;cursor:pointer;font-size:13px}
+ button:hover{border-color:#ec6b92;color:#ec6b92}
+ button.on{background:#ec6b92;color:#fff;border-color:#ec6b92}
+ label{font-size:13px;color:#c4cbe6;margin-right:14px}
+ input[type=checkbox]{vertical-align:-2px;accent-color:#ec6b92}
+ code{background:#212640;border:1px solid #2e3557;color:#c7d0f0;padding:1px 5px;border-radius:4px}
 </style></head><body><div class="wrap">
 <div class="bar">
   <b>审阅：__RJ__</b>　<span id="stat" style="color:#5b6570;font-size:13px"></span>

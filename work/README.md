@@ -1,9 +1,7 @@
 # work/ —— 工作文件总目录
 
-> 仓库根只有三样东西：`ASMRmusic/`（音频）、`kikoerusubtitle/`（成品）、`work/`（本目录）。
-> **所有代码、文档、数据、运行产物、临时文件都在这里。**
-> 许可文件 `LICENSE` 留在**仓库根**（GitHub 只从根目录识别许可证），不在本目录。
-> 换机器接手：先读本页 → `internal/TODO_*.md`（最新那份的 §1）→ `internal/docs/WORKBENCH.md`。
+> 源码、文档和运行记录集中在 `work/`。仓库根的 `audio/`、`output/` 和 `models/` 分别用于音频、成品和本机模型。
+> 接手本机工作时，先读 `internal/docs/WORKBENCH.md`，再按里面的索引找最新待办与历史记录。
 
 ---
 
@@ -15,16 +13,12 @@ work/
 ├── requirements.txt         依赖（pip install -r）
 ├── CONTRIBUTING.md          参与方式
 │
-├── tmp/                     临时产物（不进库）
-│   ├── installer/           安装包：OnseiCraft-<版本>-Setup.exe
-│   ├── pydist/              PyInstaller 输出（打完安装包即可删）
-│   └── daily/               日常小工具与一次性脚本
-│
 ├── app/                     ★ OnseiCraft：桌面软件（管线的人类入口）
 │   ├── OnseiCraft.bat       双击启动
 │   ├── main.py              入口（先注入 KIKOERU_PROD，再 import pipeline_lib）
 │   ├── README.md            界面/数据流/配置/排错
 │   ├── BUILD.md             ★ 构建/打包/发版手册（exe → 安装包 → Release → 验证）
+│   ├── build.ps1            构建便携版和安装包（每次构建使用独立目录）
 │   ├── OnseiCraft.spec      PyInstaller 打包配置（onedir）
 │   ├── installer.iss        Inno Setup 安装包（自选目录/快捷方式/卸载）
 │   ├── ChineseSimplified.isl 安装向导中文语言包
@@ -46,7 +40,7 @@ work/
 │   ├── pipeline.py          23 行薄壳，真正的实现在 pipeline_lib/
 │   ├── pipeline_lib/
 │   │   ├── cli.py           run / check / status / promote / repair / explain / adopt / knowledge / queue
-│   │   ├── stages.py        六阶段执行器 + 九项门禁定义
+│   │   ├── stages.py        六阶段执行器与门禁定义
 │   │   ├── manifest.py      每阶段产物/指纹/状态（runs/<id>/manifest.json）
 │   │   ├── fingerprint.py   参数+输入+知识表+代码+模型 → 阶段指纹
 │   │   ├── knowledge.py     知识表版本化与提案审批（propose/validate/approve）
@@ -102,9 +96,10 @@ work/
 │   ├── ARCHITECTURE.md      设计取舍
 │   ├── PIPELINE.md          用法/指纹/断点续跑/GPU 串行
 │   ├── KNOWLEDGE.md         知识表格式与审批流程
-│   └── QUALITY.md           九项门禁 + 缺陷发现 + 被证伪的判据
+│   └── QUALITY.md           门禁 + 缺陷发现 + 被证伪的判据
 │
 ├── examples/                合成样例（CI 会拿自己的检查器跑它）
+├── samples/                 标准样品说明和元数据（媒体文件留在本地）
 │
 ├── data/                    ★ 运行时数据（不进库）
 │   ├── style/               生产知识表（唯一真相；glossary/errata/coverage/pin_sets…）
@@ -122,11 +117,13 @@ work/
 ├── knowledge/               知识表版本快照 + 提案 + 验证记录 + 备份
 ├── regset/                  回归集、差分复核池、转接任务与回执
 ├── internal/                内部台账（SKILL 坑位、规则台账、逐轮记录、ID 映射）
-├── kikoerusubtitle_rec/     成品回收站（promote 前的自动备份）
+├── output_recycle/     成品回收站（promote 前的自动备份）
 ├── listen_*/                听辨包（人工听音频用，带新旧译对照）
 ├── learning/                风格学习产出
 ├── assets/                  语料导出（不随仓库分发）
-└── tmp/                     ★ 临时文件：一次性脚本、抓取中间态、备份
+├── backups/                 本机安装和用户数据备份（不进库）
+└── tmp/                     ★ 临时文件：一次性脚本、抓取中间态、构建产物
+    ├── builds/<构建编号>/   dist/OnseiCraft/、installer/、pybuild/
     ├── daily/               日常小工具（单行修复批处理、抽样包生成…）
     └── backup_pre_git/      建 git 之前的脚本备份（可删）
 ```
@@ -138,13 +135,13 @@ work/
 ## 2. 三条路径是怎么换算的
 
 ```
-<repo>/ASMRmusic/        原始音频        ← KIKOERU_AUDIO
-<repo>/kikoerusubtitle/  交付成品        ← KIKOERU_PROD
+<repo>/audio/        原始音频        ← KIKOERU_AUDIO
+<repo>/output/  交付成品        ← KIKOERU_PROD
 <repo>/work/             全部工作文件     ← KIKOERU_ROOT（ROOT）
 ```
 
 - 管线内部：`pipeline/pipeline_lib/paths.py` 是**唯一出口**（`ROOT` / `BASE` / `PROD` / `AUDIO`）。
-- 单独跑的脚本：`scripts/rootloc.py` 提供同一套换算，别自己拼 `ROOT + "kikoerusubtitle"`。
+- 单独跑的脚本：`scripts/rootloc.py` 提供同一套换算，别自己拼 `ROOT + "output"`。
   （2026-10-28 目录重构时有 8 个脚本都是这么写的，改漏一个就是「找不到目录」的静默错。）
 
 ---
@@ -164,7 +161,7 @@ Qwen 拿那 20 条「为 HY-MT 写的规则」去改，只会改坏（实测把
 
 **回退旧路线**（HY-MT + Qwen）：把这两项改成 `"hymt"` / `false`。
 
-⚠️ 换路线时 **01/02 不用重跑**（它们不调模型），从 03 起跑就行：
+只切换翻译和润色路线时，复用原 run 的 ASR 和纠错产物，从 03 起跑：
 
 ```bash
 python work/pipeline/pipeline.py run --run <run_id> --from 03_translate
@@ -177,7 +174,7 @@ python work/pipeline/pipeline.py run --run <run_id> --from 03_translate
 work/app/OnseiCraft.bat
 
 # 自检（不需要数据、不需要 GPU）
-python work/pipeline/pipeline.py selftest                 # 13 项
+python work/pipeline/pipeline.py selftest                 # 19 项
 python work/scripts/empty_check.py --selftest             # 4 项
 python work/scripts/semantic_coverage.py --selftest       # 9 项
 python work/scripts/errata_audit.py --test                # 44 项（无语料时自动 SKIP 数值断言）
@@ -189,14 +186,15 @@ python work/scripts/export_review.py --run <run_id> --format txt --only-flagged 
 
 # 跑一部作品
 P="python work/pipeline/pipeline.py"
-$P run     --project RJ0000001 --source ASMRmusic/RJ0000001
+$P run     --project RJ0000001 --source audio/RJ0000001
 $P status
 $P check   --run <run_id>
 $P promote --run <run_id>
+python work/pipeline/tools/dashboard.py                   # 生成 work/runs/dashboard.html
 
 # 全库体检（成品目录）
-python work/scripts/check.py kikoerusubtitle/RJ0000001
-python work/scripts/semantic_coverage.py --lrc kikoerusubtitle --asr work/data/draft --verbose
+python work/scripts/check.py output/RJ0000001
+python work/scripts/semantic_coverage.py --lrc output --asr work/data/draft --verbose
 
 # 溯源某一句
 $P explain --run <run_id> --track <轨名> --start 00:01:23
@@ -214,8 +212,10 @@ $P knowledge approve <proposal_id> --by human --confirm
 | 目录 | 能删吗 |
 |---|---|
 | `tmp/` | 能（一次性脚本与中间态；`tmp/daily/` 里的日常工具建议留） |
+| `tmp/builds/<构建编号>/` | 便携版与安装包归档后，可以清理该次构建目录 |
+| `backups/` | 按备份保留需求清理 |
 | `tmp/backup_pre_git/` | 能（git 之前的备份，已有版本库） |
 | `runs/` | 能（沙盒产物；但 `promote` 之前别删） |
 | `data/draft/` | **不能**（重跑 ASR 要 GPU 时间；草稿是初译的唯一副本） |
 | `data/locks/` `data/style/` | **绝对不能**（人工修正与生产知识表） |
-| `kikoerusubtitle/` `ASMRmusic/` | **绝对不能**（成品与原始素材） |
+| `output/` `audio/` | **绝对不能**（成品与原始素材） |

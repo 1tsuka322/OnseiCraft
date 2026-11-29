@@ -39,7 +39,7 @@ C3_DIR = os.path.join(ROOT, "data", "tmp", "c3_model")   # 五头模型（c3_tra
 C3_SCRIPTS = os.path.join(ROOT, "data", "tmp", "daily")
 if C3_SCRIPTS not in sys.path:
     sys.path.insert(0, C3_SCRIPTS)
-LARGE = r"D:\fasterwhisperGUI-0.8.5.sfx\models\faster-whisper-large-v3"
+LARGE = os.environ.get("KIKOERU_NONLEX_ASR_MODEL") or os.path.join(ROOT, "models", "faster-whisper-large-v3")
 # ⚠️ 这里**故意保留 large-v3**，不要跟着 01 的默认模型改。
 # `data/models/nonlex_detector.json` 是用 large-v3 encoder 的 1280 维均值池化特征训练的，
 # 换成 large-v2 的 encoder 会让权重与特征分布不匹配（v2/v3 的 encoder 是不同权重）。

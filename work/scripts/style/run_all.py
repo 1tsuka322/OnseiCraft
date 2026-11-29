@@ -7,8 +7,8 @@ r"""
                     [--recursive] [--no-llm]
 
 例：
-  python run_all.py "$KIKOERU_ROOT/RJ1401520/xxx/02_mp3" \
-                    "$KIKOERU_ROOT/kikoerusubtitle/RJ1401520" RJ1401520 --ext mp3
+  python run_all.py "$KIKOERU_ROOT/RJ80000078/xxx/02_mp3" \
+                    "$KIKOERU_ROOT/output/RJ80000078" RJ80000078 --ext mp3
 
 产出（默认 $KIKOERU_ROOT/data/style）：
   parallel.json / stats.json / hard_rules.txt / style_guide.txt

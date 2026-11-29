@@ -25,21 +25,26 @@ CONFIG_KEYS = ("engine", "cue_pipeline", "slots", "system_mode", "allow_loss",
                "spk_prefix", "track_memory", "device", "compute", "ext",
                "diarize", "diarize_thr", "seg_flush_chars", "chunk")
 
-# 模型路径常量（抄自 serve.py；不 import 它，避免副作用）
-# ⚠️ 下面这些是**开发机的路径**，只当兜底默认值：真正的值由 pipeline.local.json 的
-#    `models.*` 给（load_config 会深合并进来）。别的机器上这些默认值一律 exists=False，
-#    于是「换 Sakura 模型不触发 03 重算」——正是 R156 那类盲区。取的时候先看配置。
+# 模型默认目录与启动本地模型服务时的预设一致。
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GGUF = {
-    # 默认引擎（2026-10-29 起 engine=sakura）。以前漏登记 → 换 Sakura 模型文件不会触发 03 重算，
-    # 而 03 的 manifest 里 server_model 只记录、不进哈希（R156 链路验证的盲区之一）。
-    "gguf_sakura": r"D:\fasterwhisperGUI-0.8.5.sfx\models\sakura-7b\sakura-7b-v1.0-iq4xs.gguf",
-    "gguf_hymt": r"D:\fasterwhisperGUI-0.8.5.sfx\models\hy-mt1.5-7b\HY-MT1.5-7B-Q4_K_M.gguf",
-    "gguf_qwen_q5": (r"D:\fasterwhisperGUI-0.8.5.sfx\models\qwen2.5-7b-instruct-gguf"
-                     r"\qwen2.5-7b-instruct-q5_k_m-00001-of-00002.gguf"),
-    "gguf_qwen_q4": (r"D:\fasterwhisperGUI-0.8.5.sfx\models\qwen2.5-7b-instruct-gguf"
-                     r"\qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf"),
+    "gguf_sakura": ("sakura", "sakura-7b", "sakura-7b-v1.0-iq4xs.gguf"),
+    "gguf_hymt": ("hymt", "hy-mt1.5-7b", "HY-MT1.5-7B-Q4_K_M.gguf"),
+    "gguf_qwen_q5": ("q5", "qwen2.5-7b-instruct-gguf", "qwen2.5-7b-instruct-q5_k_m-00001-of-00002.gguf"),
+    "gguf_qwen_q4": ("q4", "qwen2.5-7b-instruct-gguf", "qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf"),
 }
+
+
+def _gguf_path(settings, key):
+    engine, folder, filename = GGUF[key]
+    model_key = "model_" + engine
+    directory_key = "gguf_dir" if engine in {"q4", "q5"} else engine + "_dir"
+    models_dir = os.environ.get("KIKOERU_MODELS_DIR") or settings.get("models_dir") or os.path.join(_ROOT, "models")
+    directory = os.environ.get("KIKOERU_" + directory_key.upper()) or settings.get(directory_key)
+    return (os.environ.get("KIKOERU_" + model_key.upper()) or settings.get(model_key)
+            or settings.get(key) or os.path.join(directory or os.path.join(models_dir, folder), filename))
+
+
 def _knobs():
     """读 `scripts/knobs.py`（旋钮的单一真相）。
 
@@ -197,9 +202,10 @@ def model_records(cfg, stage=None):
             # 但**必须记成「未知」而不是「存在」**，别让指纹替模型打包票。
             out["whisper"] = {"name": ap or WHISPER_NAME, "path": None,
                               "exists": None, "bytes": None, "mtime": None}
-    for k, p in GGUF.items():
+    settings = (cfg or {}).get("models") or {}
+    for k in GGUF:
         if names is None or k in names:
-            out[k] = _stat(((cfg or {}).get("models") or {}).get(k) or p)
+            out[k] = _stat(_gguf_path(settings, k))
     return out
 
 

@@ -24,7 +24,7 @@
 ## 用法
 
     python work/scripts/rebase_overlay_by_text.py                  # 只出 diff（默认）
-    python work/scripts/rebase_overlay_by_text.py --rj RJ1352698   # 只跑一个作品
+    python work/scripts/rebase_overlay_by_text.py --rj RJ80000003   # 只跑一个作品
     python work/scripts/rebase_overlay_by_text.py --apply          # 重写 overlay + 改成品 + 重打锁
 
 输出 `work/tmp/overlay_migration_diff.json`：
@@ -48,7 +48,7 @@ import rootloc  # noqa: E402
 
 ROOT = rootloc.ROOT          # work/
 BASE = rootloc.BASE          # 仓库根
-PROD = rootloc.PROD          # kikoerusubtitle
+PROD = rootloc.PROD          # output
 DATA = rootloc.DATA          # work/data
 OVL = os.path.join(DATA, "repair_overlay")
 LOCKS = os.path.join(DATA, "locks")

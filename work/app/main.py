@@ -102,19 +102,11 @@ from studio import settings  # noqa: E402
 
 settings.apply_env()
 
-from PySide6.QtGui import QIcon  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from studio import theme  # noqa: E402
+from studio.branding import application_icon, set_windows_app_id  # noqa: E402
 from studio.main_window import MainWindow  # noqa: E402
-
-
-def _icon():
-    for p in (os.path.join(APP_DIR, "studio", "assets", "icon.png"),
-              os.path.join(APP_DIR, "studio", "assets", "icon_256.png")):
-        if os.path.exists(p):
-            return QIcon(p)
-    return QIcon()
 
 
 def _install_crash_log():
@@ -140,7 +132,9 @@ def _install_crash_log():
 
 
 def main():
+    set_windows_app_id()
     app = QApplication(sys.argv)
+    app.setWindowIcon(application_icon())
     if not os.path.isdir(ROOT):
         QMessageBox.critical(
             None, "安装不完整",
@@ -149,7 +143,6 @@ def main():
     _install_crash_log()
     app.setApplicationName("OnseiCraft")
     app.setApplicationVersion(VERSION)
-    app.setWindowIcon(_icon())
     theme.apply(app)
     w = MainWindow()
     w.show()

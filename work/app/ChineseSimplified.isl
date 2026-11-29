@@ -1,7 +1,5 @@
 ; *** Inno Setup version 6.5.0+ Chinese Simplified messages ***
 ;
-; To download user-contributed translations of this file, go to:
-;   https://jrsoftware.org/files/istrans/
 ;
 ; Note: When translating this text, do not add periods (.) to the end of
 ; messages that didn't have them already, because on those messages Inno
@@ -9,8 +7,6 @@
 ; two periods being displayed).
 ;
 ; Maintainer: Zhenghan Yang (Kira)
-; Email: 847320916@QQ.com
-; Github: https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation
 ; Encoding: UTF-8
 ; Translation based on network resource
 ;
@@ -19,8 +15,6 @@
 ; The following three entries are very important. Be sure to read and
 ; understand the '[LangOptions] section' topic in the help file.
 LanguageName=简体中文
-; About LanguageID, to reference link:
-; https://docs.microsoft.com/en-us/openspecs/windows_protocols/ms-lcid/a9eac961-e77d-41a6-90a5-ce1a8b0cdb9c
 LanguageID=$0804
 ; LanguageCodePage should always be set if possible, even if this file is Unicode
 ; For English it's set to zero anyway because English only uses ASCII characters
@@ -93,7 +87,7 @@ AboutSetupMenuItem=关于安装程序(&A)...
 AboutSetupTitle=关于安装程序
 AboutSetupMessage=%1 版本 %2%n%3%n%n%1 主页：%n%4
 AboutSetupNote=
-TranslatorNote=简体中文翻译由 Kira（847320916@qq.com）维护。项目地址：https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation
+TranslatorNote=简体中文翻译由 Kira 维护。
 
 ; *** Buttons
 ButtonBack=< 上一步(&B)

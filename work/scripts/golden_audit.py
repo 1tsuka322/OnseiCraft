@@ -31,7 +31,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SAMPLES = os.path.join(ROOT, "samples")
 RUNS = os.path.join(ROOT, "runs")
-PROBES = os.path.join(SAMPLES, "_meta", "probes.json")
+from rootloc import sample_metadata  # noqa: E402
+
+PROBES = sample_metadata("probes")
 
 
 def latest_run(rj):
@@ -123,7 +125,7 @@ def run_probe(pr, all_rjs, cache):
 
         # 4) 数字/字母保留
         # ⚠️ 2026-11-07：原判据是「含字母数字的行占比 ≥3%」，太脆 ——
-        # RJ1458584 只有 2.8%（罩杯只在 5 行里出现）就被判违规，
+        # RJ80000076 只有 2.8%（罩杯只在 5 行里出现）就被判违规，
         # 但实际 `L…M…` `M罩杯` 全都保留了，是**阈值误报**。
         # 改成条件式（和 DLR-02 同思路）：原文出现的字母/数字 token，
         # 译文里必须找得到。只抓**大写字母与数字** —— 小写字母大概率是
@@ -168,7 +170,7 @@ def run_probe(pr, all_rjs, cache):
         # ⚠️ 2026-11-07：**纯省略号行不算碎行** —— 那是 `fill_timeline` 补时间轴的
         # 占位符（MEMORY 有记：补完「…」后不能再用 --from 01/03/04 重跑）。
         # 只抓「？/！」这类真·标点孤片，它们才是切分或漏译的信号。
-        # 实测：RJ1260535 121.78 原文是 17.8 秒的 `お?あ、いけいけ、出せ出せ…`，
+        # 实测：RJ80000080 121.78 原文是 17.8 秒的 `お?あ、いけいけ、出せ出せ…`，
         # 译文只有「？」——整段漏译，探针抓到是对的。
         if pr.get("max_len_for_punct_only") is not None:
             lim = pr["max_len_for_punct_only"]

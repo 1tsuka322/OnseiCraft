@@ -33,7 +33,7 @@ python scripts/fragment_join.py --apply data/tmp/fragment_whitelist.json
 白名单格式（**只写 A 档，且必须逐条给理由**）：
 
 ```json
-[{"rj": "RJ1065777", "track": "Tr.02 ...", "t": 966.9, "why": "ね? 并进上一句「一起玩吧」"}]
+[{"rj": "RJ80000006", "track": "Tr.02 ...", "t": 966.9, "why": "ね? 并进上一句「一起玩吧」"}]
 ```
 """
 import argparse

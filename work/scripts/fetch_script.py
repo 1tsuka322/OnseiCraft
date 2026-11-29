@@ -1,26 +1,11 @@
 # -*- coding: utf-8 -*-
-"""检测并下载 asmr.one 作品的台本（PDF 优先，其次逐轨 txt），自动提取成 txt。
+"""从显式配置的兼容源读取作品台本，支持 PDF 与按轨 TXT。
 
-## 台本在哪（2026-10-18 查证）
+只选取 Kikoeru 音轨树中其他文件里的 PDF 与文件名包含台本标识的 TXT。
+竖排 PDF 由同目录的 extract_script.py 转换为文本。
 
-asmr.one 的 track 树里，台本在**两个**位置（第一次查漏了 `other` 这类）：
-
-| type | 文件名 | 说明 |
-|---|---|---|
-| `other` | `マゾオス保育園_仮台本.pdf` | **PDF 台本**（整本，竖排） |
-| `text`  | `仮台本トラック1.txt` … | **逐轨 txt 台本** |
-
-⚠️ `type=='text'` 里还有 `readme.txt`/`说明.txt`（作品说明，**不是台本**），
-必须按文件名筛（含「台本」/「セリフ」/`script`）。
-
-## 为什么 PDF 优先
-
-PDF 覆盖更广（RJ9000013/RJ9000014/RJ9000007 只有 PDF 没 txt）。竖排 PDF 用
-`extract_script.py` 按坐标重排就能干净提取，实测 RJ9000013 41 页 → 27k 字符。
-
-用法：
-  python fetch_script.py <RJ号> [--draft-root DIR] [--force]
-  例：python fetch_script.py 1715662
+示例：python fetch_script.py RJ9000001 --api-base https://api.example.com
+可用 ONSEICRAFT_API_BASE 和 ONSEICRAFT_SOURCE_TOKEN 设置源地址及可选凭据。
 """
 import os
 import re
@@ -29,12 +14,18 @@ sys.stdout.reconfigure(encoding="utf-8")
 import json
 import glob
 import argparse
+import shutil
 import subprocess
+import tempfile
+from urllib.error import URLError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+import rootloc
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
-TMP = os.path.join(ROOT, "data", "tmp")
-sys.path.insert(0, TMP)
+sys.path.insert(0, os.path.join(rootloc.ROOT, "app"))
+from studio.daily_picks import PicksError, parse_origin, parse_token  # noqa: E402
 
 SCRIPT_WORD = re.compile(r"台本|セリフ|せりふ|script|シナリオ", re.I)
 # ⚠️ 2026-10-19 新踩：部分作品把台本**按语言**各放一份
@@ -55,20 +46,42 @@ def split_lang(items):
 
 
 
-def load_api():
-    """复用 download.py 的 API 封装（token + UA）。"""
-    import download as D
-    D.TOKEN = D.get_token()
-    return D
+class _HTTPSRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parts = urlsplit(newurl)
+        if parts.scheme != "https" or req.has_header("Authorization") or parts.username is not None:
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def find_scripts(D, wid):
+def open_source(url, api, token):
+    parts = urlsplit(url)
+    try:
+        origin = parse_origin(f"{parts.scheme}://{parts.netloc}")
+    except PicksError:
+        raise ValueError("源返回了无效或非 HTTPS 的资源地址。") from None
+    headers = {"User-Agent": "OnseiCraft Script Fetch"}
+    if token and origin == api:
+        headers["Authorization"] = "Bearer " + token
+    return build_opener(_HTTPSRedirect()).open(Request(url, headers=headers), timeout=40)
+
+
+def walk_tracks(rows, path=()):
+    for row in rows:
+        if row.get("type") == "folder":
+            yield from walk_tracks(row.get("children") or [], (*path, row.get("title") or ""))
+        else:
+            yield row, path
+
+
+def find_scripts(api, token, wid):
     """返回 (pdfs, txts)：[(title, url, path)]。"""
-    tr = D.get(D.API + "/tracks/%d" % wid, 40)
+    with open_source(f"{api}/api/tracks/{wid}", api, token) as response:
+        tr = json.load(response)
     pdfs, txts = [], []
-    for n, _p in D.walk_path(tr):
+    for n, _p in walk_tracks(tr):
         t = n.get("type")
-        ti = (n.get("title") or "")
+        ti = (n.get("title") or "").replace("\\", "/").rsplit("/", 1)[-1]
         url = n.get("mediaDownloadUrl") or ""
         if not url:
             continue
@@ -81,41 +94,57 @@ def find_scripts(D, wid):
     return pdfs, txts
 
 
-def fetch(D, url, dst):
+def fetch(api, token, url, dst):
     if os.path.exists(dst) and os.path.getsize(dst) > 0:
         return os.path.getsize(dst)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    cmd = ["curl", "-k", "-s", "-L", "--retry", "3", "--connect-timeout", "30",
-           "--max-time", "180", "-A", D.UA_STR]
-    if D.TOKEN:
-        cmd += ["-H", "Authorization: Bearer " + D.TOKEN]
-    cmd += ["-o", dst, url]
-    subprocess.run(cmd, capture_output=True)
-    return os.path.getsize(dst) if os.path.exists(dst) else 0
+    tmp = None
+    try:
+        with open_source(url, api, token) as response, tempfile.NamedTemporaryFile(
+                dir=os.path.dirname(dst), delete=False) as output:
+            tmp = output.name
+            shutil.copyfileobj(response, output)
+        os.replace(tmp, dst)
+        return os.path.getsize(dst)
+    except (OSError, ValueError):
+        return 0
+    finally:
+        if tmp and os.path.exists(tmp):
+            os.remove(tmp)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("rj", help="RJ 号，可带前导零（RJ01715662 / 1715662）")
+    ap.add_argument("rj", help="RJ 号，可带前导零")
+    ap.add_argument("--api-base", default=os.environ.get("ONSEICRAFT_API_BASE", ""), help="外部 API 的 HTTPS 地址")
     ap.add_argument("--draft-root", default="")
     ap.add_argument("--force", action="store_true", help="已有提取结果也重做")
     a = ap.parse_args()
+    if not a.api_base:
+        ap.error("请通过 --api-base 或 ONSEICRAFT_API_BASE 指定外部源。")
+    try:
+        api = parse_origin(a.api_base)
+        token = parse_token(os.environ.get("ONSEICRAFT_SOURCE_TOKEN", ""))
+    except PicksError as exc:
+        ap.error(str(exc))
 
     m = re.match(r"^(?:RJ)?0*(\d+)$", a.rj.strip(), re.I)
     if not m:
         raise SystemExit("RJ 号格式不对：%s" % a.rj)
     wid = int(m.group(1))
-    # ⚠️ 不能 `RJ%07d`：RJ 号有 6/7/8 位（RJ9000013 / RJ1715662 / RJ01234567），
-    #    补零会把 6 位的写成 RJ0256650，台本落到一个**不存在的作品目录**，
+    # ⚠️ 不能 `RJ%07d`：RJ 号有 6/7/8 位（RJ9000013 / RJ80000081 / RJ01234567），
+    #    补零会把 6 位的写成 RJ80000082，台本落到一个**不存在的作品目录**，
     #    后面 script_align 找不到 ASR（实测 2026-10-19）。
     rj = "RJ%d" % wid
 
-    draft_root = a.draft_root or os.path.join(ROOT, "data", "draft")
+    draft_root = a.draft_root or rootloc.DRAFT
     out_dir = os.path.join(draft_root, rj, "script")
     os.makedirs(out_dir, exist_ok=True)
 
-    D = load_api()
-    pdfs, txts = find_scripts(D, wid)
+    try:
+        pdfs, txts = find_scripts(api, token, wid)
+    except (URLError, ValueError, TypeError) as exc:
+        raise SystemExit(f"无法读取外部源的台本目录：{exc}") from None
     print("%s：PDF 台本 %d 个 / txt 台本 %d 个" % (rj, len(pdfs), len(txts)))
     if not pdfs and not txts:
         print("→ 该作品**没有台本**，走正常 ASR 流程")
@@ -136,13 +165,13 @@ def main():
     # 逐轨 txt 先落地（它们已经是纯文本，最省事）
     for ti, url, _path in txts:
         dst = os.path.join(out_dir, ti)
-        sz = fetch(D, url, dst)
+        sz = fetch(api, token, url, dst)
         print("  txt  %-34s %7d B" % (ti[:34], sz))
 
     # PDF 提取成 txt（同名 .txt）
     for ti, url, _path in pdfs:
         pdf_dst = os.path.join(out_dir, ti)
-        sz = fetch(D, url, pdf_dst)
+        sz = fetch(api, token, url, pdf_dst)
         print("  pdf  %-34s %7d B" % (ti[:34], sz))
         if sz <= 0:
             continue

@@ -28,8 +28,8 @@
 
 ## 用法
 
-    python lock_coverage.py --lrc <含 RJ 子目录的父目录> --rj RJ1228193
-    python lock_coverage.py --all --lrc ../kikoerusubtitle      # 全库
+    python lock_coverage.py --lrc <含 RJ 子目录的父目录> --rj RJ80000004
+    python lock_coverage.py --all --lrc ../output      # 全库
     python lock_coverage.py --all --max-miss 0                  # 有真丢失就退出码 1
 
 退出码：`missing > max_miss` → 1。默认 `max_miss=0`（有锚点的一条都不许丢）。

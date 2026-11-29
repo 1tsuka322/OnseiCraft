@@ -18,8 +18,10 @@ import subprocess
 import urllib.request
 import urllib.error
 
-LLAMA_DIR = r"D:\llama.cpp"
-GGUF_DIR = r"D:\fasterwhisperGUI-0.8.5.sfx\models\qwen2.5-7b-instruct-gguf"
+ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
+LLAMA_DIR = os.environ.get("KIKOERU_LLAMA_DIR") or os.path.join(ROOT, "llama.cpp")
+MODELS_DIR = os.environ.get("KIKOERU_MODELS_DIR") or os.path.join(ROOT, "models")
+GGUF_DIR = os.environ.get("KIKOERU_GGUF_DIR") or os.path.join(MODELS_DIR, "qwen2.5-7b-instruct-gguf")
 Q5 = os.path.join(GGUF_DIR, "qwen2.5-7b-instruct-q5_k_m-00001-of-00002.gguf")
 Q4 = os.path.join(GGUF_DIR, "qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf")
 PORT = 8080
@@ -72,7 +74,7 @@ def start(force=None):
         if alive():
             print("服务就绪，用时约 %d 秒 -> %s" % ((i + 1) * 2, API))
             return
-    print("启动超时，请检查 D:\\llama.cpp 下是否有 llama-server.exe 与 CUDA 运行库")
+    print("启动超时，请检查 llama.cpp 目录下是否有 llama-server.exe 与 CUDA 运行库")
 
 
 def stop():

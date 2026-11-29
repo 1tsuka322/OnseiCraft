@@ -17,10 +17,12 @@ import os
 import subprocess
 import sys
 
+import rootloc
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # work/
 BASE = os.path.dirname(ROOT)                      # <repo>
-PROD = os.path.join(BASE, "kikoerusubtitle")
-AUDIO = os.path.join(BASE, "ASMRmusic")
+PROD = rootloc.PROD
+AUDIO = rootloc.AUDIO
 sys.path.insert(0, os.path.join(ROOT, "pipeline"))
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -43,9 +45,9 @@ def latest_runs():
         out.setdefault(m["project"], []).append(os.path.basename(d))
     res = {k: max(v) for k, v in out.items()}
     # ⚠️ 2026-11-08 修：`runs/` 里还有**标准样品**的 run（11 个，`work/samples/` 用的），
-    # 它们不进 `kikoerusubtitle/`。不过滤会让第 2/3 条把样品也算进去 ——
+    # 它们不进 `output/`。不过滤会让第 2/3 条把样品也算进去 ——
     # 报「28 部成品 = run」且样品全部"不一致"，数字看着像 17 部全坏了。
-    # 口径：只认 `kikoerusubtitle/` 里真有目录的作品。
+    # 口径：只认 `output/` 里真有目录的作品。
     return {k: v for k, v in res.items() if os.path.isdir(os.path.join(PROD, k))}
 
 
@@ -58,7 +60,7 @@ def main():
     ap.add_argument("--quick", action="store_true")
     a = ap.parse_args()
     runs = latest_runs()
-    print("=== 1. 音频 ↔ 字幕 覆盖（ASMRmusic 里每个音频都要有同名 .lrc）===")
+    print("=== 1. 音频 ↔ 字幕 覆盖（audio 里每个音频都要有同名 .lrc）===")
     AUD = ("mp3", "flac", "wav", "m4a", "ogg", "opus", "aac", "wma")
     tot_a = tot_l = 0
     miss_all = []
@@ -97,14 +99,23 @@ def main():
         # `=10` 永远对不上 —— 17 部 × 6 阶段全部假报「不符」。
         # 这里用「DEFAULTS + run 快照」，既补齐新增键，又保留该 run 当时的值。
         cfg = dict(paths.DEFAULTS, **(run.data.get("config") or {}))
+        profile = cfg.get("_profile") or run.data.get("profile", "production")
+        profile_cfg = dict(cfg, _profile=profile,
+                           _gates=cfg.get("profiles", {}).get(profile, {}).get("gates"))
         for name, spec in stages.STAGES.items():
-            ctx = stages.Ctx(run, cfg, dry=True)
-            fp = FP.stage_fingerprint(
-                name, spec["params"](ctx), spec["inputs"](ctx),
-                manifest.knowledge_now(spec["knowledge"]),
-                stages.code_rec(spec["code"]), ctx.cfg,
-                models=FP.model_records(ctx.cfg, name))
-            if (run.stage(name) or {}).get("fingerprint") != fp:
+            stage = run.stage(name) or {}
+            expected = stage.get("fingerprint")
+            # 旧 run 的快照可缺少 profile；正常 CLI 重跑会把 profile 和门禁写进指纹。
+            for stage_cfg in (profile_cfg, cfg):
+                ctx = stages.Ctx(run, stage_cfg, dry=True)
+                fp = FP.stage_fingerprint(
+                    name, spec["params"](ctx), spec["inputs"](ctx),
+                    manifest.knowledge_now(spec["knowledge"]),
+                    stages.code_rec(spec["code"]), ctx.cfg,
+                    models=FP.model_records(ctx.cfg, name))
+                if expected == fp:
+                    break
+            else:
                 bad.append("%s/%s" % (rj, name))
     ck(not bad, "%d 部 × 6 阶段全部命中" % len(runs), "不符：%s" % bad[:4] if bad else "")
 
